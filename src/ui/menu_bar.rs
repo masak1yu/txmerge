@@ -169,7 +169,7 @@ pub fn draw(f: &mut Frame, app: &App, area: Rect) {
                     }
                 }
                 Some(MenuAction::Save) => {
-                    if tab.has_unsaved_changes {
+                    if tab.has_unsaved_changes() {
                         toggled_on
                     } else {
                         active

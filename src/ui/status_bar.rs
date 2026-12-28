@@ -88,7 +88,7 @@ pub fn draw(f: &mut Frame, app: &App, area: Rect) {
         )
     };
 
-    let unsaved = if tab.has_unsaved_changes {
+    let unsaved = if tab.has_unsaved_changes() {
         " [modified]"
     } else {
         ""

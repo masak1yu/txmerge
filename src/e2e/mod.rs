@@ -2,6 +2,7 @@
 
 mod known_bugs;
 mod render;
+mod save;
 mod unreadable;
 
 use std::fs;
@@ -99,18 +100,21 @@ impl Tui {
         }
     }
 
-    /// Ctrl+S して、左右の保存ダイアログを Enter で確定する
-    fn save(&mut self) {
+    /// Ctrl+S して、出てくる保存ダイアログをすべて Enter で確定する
+    fn save(&mut self) -> Vec<AppMode> {
         self.ctrl('s');
-        self.confirm_left_and_right();
+        self.confirm_saves()
     }
 
-    fn confirm_left_and_right(&mut self) {
-        assert_eq!(self.app.mode, AppMode::SaveLeft);
-        self.key(KeyCode::Enter);
-        assert_eq!(self.app.mode, AppMode::SaveRight);
-        self.key(KeyCode::Enter);
-        assert_eq!(self.app.mode, AppMode::Normal);
+    /// 確定したダイアログを順に返す
+    fn confirm_saves(&mut self) -> Vec<AppMode> {
+        let mut dialogs = Vec::new();
+        while self.app.mode != AppMode::Normal {
+            dialogs.push(self.app.mode.clone());
+            assert!(dialogs.len() <= 3, "{dialogs:?}");
+            self.key(KeyCode::Enter);
+        }
+        dialogs
     }
 
     /// Ctrl+Q で確認が出る（未保存の扱い）なら true。確認は取り消す
@@ -369,14 +373,20 @@ fn cancelled_save_writes_nothing() {
 fn cancel_on_the_right_dialog_keeps_the_right_file() {
     // What: 右の保存を Esc で止めると、右は書かれず未保存のまま。
     let dir = Dir::new();
-    let (left, right) = pair(&dir, "a\n", "b\n");
+    let (left, right) = pair(&dir, "1\nx\n2\n", "a\nx\nb\n");
     let mut tui = Tui::open(&left, &right);
     tui.alt(KeyCode::Left);
+    tui.alt(KeyCode::Right);
     tui.ctrl('s');
     tui.key(KeyCode::Enter);
+    assert_eq!(tui.app.mode, AppMode::SaveRight);
     tui.key(KeyCode::Esc);
-    assert_eq!((read(&left), read(&right)), ("b\n".into(), "b\n".into()));
+    assert_eq!(read(&left), "a\nx\n2\n");
+    assert_eq!(read(&right), "a\nx\nb\n");
     assert!(tui.quit_asks());
+    assert_eq!(tui.save(), [AppMode::SaveRight]);
+    assert_eq!(read(&right), "a\nx\n2\n");
+    assert!(!tui.quit_asks());
 }
 
 #[test]
@@ -488,7 +498,7 @@ fn quit_confirmation_can_cancel_discard_or_save() {
     tui.alt(KeyCode::Right);
     tui.ctrl('q');
     tui.key(KeyCode::Char('s'));
-    tui.confirm_left_and_right();
+    tui.confirm_saves();
     assert_eq!(read(&right), "a\n");
     assert!(!tui.quit_asks());
 }
@@ -527,7 +537,7 @@ fn closing_an_unsaved_tab_asks_first() {
         // 保存してもタブは閉じない（閉じるにはもう一度操作する）
         close(&mut tui);
         tui.key(KeyCode::Char('s'));
-        tui.confirm_left_and_right();
+        tui.confirm_saves();
         assert_eq!(read(&right), "a\n");
         assert_eq!(tui.app.tabs.len(), 2);
 
@@ -600,7 +610,7 @@ fn quit_confirmation_saves_the_unsaved_tab() {
     let (mut tui, right) = dir_compare_with_an_unsaved_tab(&dir);
     tui.key(KeyCode::Char('q'));
     tui.key(KeyCode::Char('s'));
-    tui.confirm_left_and_right();
+    tui.confirm_saves();
     assert_eq!(read(&right), "new\n");
     assert!(!tui.quit_asks());
 }
@@ -626,12 +636,15 @@ const ROUND_TRIP: [&str; 6] = [
 
 #[test]
 fn open_and_save_keeps_the_bytes() {
-    // What: LF・末尾改行ありの UTF-8 は、開いて保存しても変わらない。
-    for content in ROUND_TRIP {
+    // What: LF・末尾改行ありの UTF-8 は、1 文字足して保存しても、他のバイトは変わらない。
+    for content in ROUND_TRIP.into_iter().filter(|c| !c.is_empty()) {
         let dir = Dir::new();
         let (left, right) = pair(&dir, content, content);
-        Tui::open(&left, &right).save();
-        assert_eq!(read(&left), content);
+        let mut tui = Tui::open(&left, &right);
+        tui.key(KeyCode::Char('i'));
+        tui.type_str("z");
+        assert_eq!(tui.save(), [AppMode::SaveLeft]);
+        assert_eq!(read(&left), format!("z{content}"));
         assert_eq!(read(&right), content);
     }
 }

@@ -91,6 +91,7 @@ pub fn draw(f: &mut Frame, app: &App) {
         | AppMode::OpenRight
         | AppMode::OpenBase
         | AppMode::SaveLeft
+        | AppMode::SaveBase
         | AppMode::SaveRight => {
             draw_file_browser_dialog(f, app, main_area);
         }
@@ -171,6 +172,7 @@ fn draw_file_browser_dialog(f: &mut Frame, app: &App, area: Rect) {
         AppMode::OpenRight => " Select right file ",
         AppMode::OpenBase => " Select middle file ",
         AppMode::SaveLeft => " Save left file ",
+        AppMode::SaveBase => " Save middle file ",
         AppMode::SaveRight => " Save right file ",
         _ => "",
     };

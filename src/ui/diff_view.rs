@@ -45,16 +45,16 @@ pub fn draw(f: &mut Frame, app: &App, area: Rect) {
         .constraints([Constraint::Percentage(50), Constraint::Percentage(50)])
         .split(area);
 
-    let unsaved = if tab.has_unsaved_changes { "[*] " } else { "" };
+    let mark = |panel| if tab.is_modified(panel) { "[*] " } else { "" };
     let left_title = tab
         .left_path
         .as_ref()
-        .map(|p| format!("{}{}", unsaved, p.display()))
+        .map(|p| format!("{}{}", mark(PanelSide::Left), p.display()))
         .unwrap_or_else(|| "(no file)".to_string());
     let right_title = tab
         .right_path
         .as_ref()
-        .map(|p| format!("{}{}", unsaved, p.display()))
+        .map(|p| format!("{}{}", mark(PanelSide::Right), p.display()))
         .unwrap_or_else(|| "(no file)".to_string());
 
     let left_block = Block::default()
