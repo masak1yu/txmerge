@@ -563,6 +563,58 @@ fn dir_compare_opens_the_entry_in_a_new_tab() {
     assert_eq!(read(&right), "new\n");
 }
 
+/// フォルダ比較から 1 件開いてコピーし（未保存）、フォルダ比較のタブに戻った状態
+fn dir_compare_with_an_unsaved_tab(dir: &Dir) -> (Tui, PathBuf) {
+    dir.file("l/f.txt", "new\n");
+    let right = dir.file("r/f.txt", "old\n");
+    let mut tui = Tui::open_dirs(&dir.path("l"), &dir.path("r"));
+    tui.key(KeyCode::Enter);
+    tui.alt(KeyCode::Right);
+    tui.send(KeyCode::PageUp, KeyModifiers::CONTROL);
+    assert!(tui.app.active_tab().is_dir_compare);
+    (tui, right)
+}
+
+#[test]
+fn quitting_from_dir_compare_asks_about_other_tabs() {
+    // What: フォルダ比較の q / Ctrl+Q も、他のタブが未保存なら確認し、取り消しと破棄ができる。
+    for modifiers in [KeyModifiers::NONE, KeyModifiers::CONTROL] {
+        let dir = Dir::new();
+        let (mut tui, right) = dir_compare_with_an_unsaved_tab(&dir);
+        tui.send(KeyCode::Char('q'), modifiers);
+        assert_eq!(tui.app.mode, AppMode::SaveConfirm);
+        assert!(!tui.app.should_quit);
+        tui.key(KeyCode::Esc);
+        assert_eq!(tui.app.mode, AppMode::Normal);
+        tui.send(KeyCode::Char('q'), modifiers);
+        tui.key(KeyCode::Char('d'));
+        assert!(tui.app.should_quit);
+        assert_eq!(read(&right), "old\n");
+    }
+}
+
+#[test]
+fn quit_confirmation_saves_the_unsaved_tab() {
+    // What: 表示中のタブに変更が無ければ、未保存のタブに切り替えて保存する。
+    let dir = Dir::new();
+    let (mut tui, right) = dir_compare_with_an_unsaved_tab(&dir);
+    tui.key(KeyCode::Char('q'));
+    tui.key(KeyCode::Char('s'));
+    tui.confirm_left_and_right();
+    assert_eq!(read(&right), "new\n");
+    assert!(!tui.quit_asks());
+}
+
+#[test]
+fn dir_compare_quits_immediately_without_changes() {
+    // What: 未保存が無ければ、フォルダ比較の q は確認なしで終わる。
+    let dir = Dir::new();
+    let file = dir.file("l/f.txt", "a\n");
+    let mut tui = Tui::open_dirs(file.parent().unwrap(), file.parent().unwrap());
+    tui.key(KeyCode::Char('q'));
+    assert!(tui.app.should_quit);
+}
+
 const ROUND_TRIP: [&str; 6] = [
     "",
     "a\nb\n",

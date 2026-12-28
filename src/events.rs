@@ -317,14 +317,7 @@ fn handle_normal_mode(app: &mut App, key: KeyEvent) {
 
     match key.code {
         // === Quit: Ctrl+Q ===
-        KeyCode::Char('q') if ctrl => {
-            // In mergetool mode, just exit (main.rs sets exit code from output_saved)
-            if app.output_path.is_some() || !app.any_unsaved() {
-                app.should_quit = true;
-            } else {
-                app.mode = AppMode::SaveConfirm;
-            }
-        }
+        KeyCode::Char('q') if ctrl => request_quit(app),
 
         // === Tab management ===
         // New tab: Ctrl+T
@@ -441,18 +434,22 @@ fn handle_normal_mode(app: &mut App, key: KeyEvent) {
     }
 }
 
+fn request_quit(app: &mut App) {
+    // In mergetool mode, just exit (main.rs sets exit code from output_saved)
+    if app.output_path.is_some() || !app.any_unsaved() {
+        app.should_quit = true;
+    } else {
+        app.mode = AppMode::SaveConfirm;
+    }
+}
+
 fn handle_dir_compare_mode(app: &mut App, key: KeyEvent) {
     let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
     let alt = key.modifiers.contains(KeyModifiers::ALT);
 
     match key.code {
         // Quit
-        KeyCode::Char('q') if ctrl => {
-            app.should_quit = true;
-        }
-        KeyCode::Char('q') => {
-            app.should_quit = true;
-        }
+        KeyCode::Char('q') => request_quit(app),
         // Tab management
         KeyCode::Char('t') if ctrl => app.new_tab(),
         KeyCode::Char('w') if ctrl => {
@@ -763,6 +760,12 @@ fn handle_save_browser_mode(app: &mut App, key: KeyEvent) {
 fn handle_save_confirm(app: &mut App, key: KeyEvent) {
     match key.code {
         KeyCode::Char('s') => {
+            // 確認は全タブが対象なので、表示中のタブが未保存とは限らない
+            if !app.active_tab().has_unsaved_changes
+                && let Some(unsaved) = app.tabs.iter().position(|t| t.has_unsaved_changes)
+            {
+                app.switch_tab(unsaved);
+            }
             app.save_files();
         }
         KeyCode::Char('d') => {
