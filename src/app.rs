@@ -9,6 +9,7 @@ use crate::file_browser::FileBrowser;
 use crate::models::diff_line::{
     DiffResult, DirCompareResult, LineStatus, ThreeWayResult, ThreeWayStatus,
 };
+use crate::update_session::{UpdateSession, Updater};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum AppMode {
@@ -22,6 +23,7 @@ pub enum AppMode {
     SaveRight,
     SaveConfirm,
     CloseTabConfirm,
+    Update,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -1109,6 +1111,11 @@ pub struct App {
     pub output_path: Option<PathBuf>,
     /// True once the user has saved to output_path at least once.
     pub output_saved: bool,
+    pub updater: Updater,
+    pub update: Option<UpdateSession>,
+    pub update_workers: Vec<std::thread::JoinHandle<()>>,
+    /// この起動中に入れ替えた版
+    pub installed_version: Option<String>,
 }
 
 impl App {
@@ -1123,6 +1130,10 @@ impl App {
             new_file_pending: false,
             output_path: None,
             output_saved: false,
+            updater: Updater::system(),
+            update: None,
+            update_workers: Vec::new(),
+            installed_version: None,
         }
     }
 
