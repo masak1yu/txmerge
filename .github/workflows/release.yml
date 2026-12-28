@@ -89,6 +89,11 @@ jobs:
       - name: Install Rust
         run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target "$TARGET"
 
+      # ring（TLS の暗号）の C コードを musl 向けにビルドするため
+      - name: Install musl tools
+        if: contains(matrix.target, 'musl')
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+
       - name: Test
         run: cargo test --locked --release --target "$TARGET"
 

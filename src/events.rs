@@ -1,52 +1,98 @@
-use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
+use crossterm::event::{
+    self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEventKind,
+};
 use std::time::Duration;
 
 use crate::app::{App, AppMode, PanelSide};
 use crate::file_browser::FileBrowser;
 use crate::ui::{self, menu_bar, tab_bar};
+use crate::update_session::UpdateState;
 
 pub fn handle_events(app: &mut App) -> std::io::Result<bool> {
     if event::poll(Duration::from_millis(50))? {
-        match event::read()? {
-            Event::Key(key) => match app.mode {
-                AppMode::Normal => handle_normal_mode(app, key),
-                AppMode::Editing => handle_editing_mode(app, key),
-                AppMode::OpenLeft | AppMode::OpenRight | AppMode::OpenBase => {
-                    handle_file_browser_mode(app, key)
-                }
-                AppMode::SaveLeft | AppMode::SaveRight => handle_save_browser_mode(app, key),
-                AppMode::OpenChooseMode => handle_choose_mode(app, key),
-                AppMode::SaveConfirm => handle_save_confirm(app, key),
-                AppMode::CloseTabConfirm => handle_close_tab_confirm(app, key),
-            },
-            Event::Mouse(mouse) => match mouse.kind {
-                MouseEventKind::Down(MouseButton::Left) => {
-                    handle_mouse_click(app, mouse.column, mouse.row);
-                }
-                MouseEventKind::ScrollUp => {
-                    if app.active_tab().is_dir_compare {
-                        for _ in 0..3 {
-                            app.dir_prev();
-                        }
-                    } else {
-                        app.scroll_up(3);
-                    }
-                }
-                MouseEventKind::ScrollDown => {
-                    if app.active_tab().is_dir_compare {
-                        for _ in 0..3 {
-                            app.dir_next();
-                        }
-                    } else {
-                        app.scroll_down(3);
-                    }
-                }
-                _ => {}
-            },
-            _ => {}
-        }
+        let event = event::read()?;
+        handle_event(app, event);
     }
     Ok(app.should_quit)
+}
+
+pub fn handle_event(app: &mut App, event: Event) {
+    match event {
+        Event::Key(key) => match app.mode {
+            AppMode::Normal => handle_normal_mode(app, key),
+            AppMode::Editing => handle_editing_mode(app, key),
+            AppMode::OpenLeft | AppMode::OpenRight | AppMode::OpenBase => {
+                handle_file_browser_mode(app, key)
+            }
+            AppMode::SaveLeft | AppMode::SaveRight => handle_save_browser_mode(app, key),
+            AppMode::OpenChooseMode => handle_choose_mode(app, key),
+            AppMode::SaveConfirm => handle_save_confirm(app, key),
+            AppMode::CloseTabConfirm => handle_close_tab_confirm(app, key),
+            AppMode::Update => handle_update_mode(app, key),
+        },
+        // 後ろのタブには通さない
+        Event::Mouse(mouse) if app.mode == AppMode::Update => match mouse.kind {
+            MouseEventKind::Down(MouseButton::Left) => {
+                if ui::dialog_close_rect()
+                    .is_some_and(|r| r.contains((mouse.column, mouse.row).into()))
+                {
+                    app.close_update();
+                }
+            }
+            MouseEventKind::ScrollUp => app.scroll_update(-3),
+            MouseEventKind::ScrollDown => app.scroll_update(3),
+            _ => {}
+        },
+        Event::Mouse(mouse) => match mouse.kind {
+            MouseEventKind::Down(MouseButton::Left) => {
+                handle_mouse_click(app, mouse.column, mouse.row);
+            }
+            MouseEventKind::ScrollUp => {
+                if app.active_tab().is_dir_compare {
+                    for _ in 0..3 {
+                        app.dir_prev();
+                    }
+                } else {
+                    app.scroll_up(3);
+                }
+            }
+            MouseEventKind::ScrollDown => {
+                if app.active_tab().is_dir_compare {
+                    for _ in 0..3 {
+                        app.dir_next();
+                    }
+                } else {
+                    app.scroll_down(3);
+                }
+            }
+            _ => {}
+        },
+        _ => {}
+    }
+}
+
+fn handle_update_mode(app: &mut App, key: KeyEvent) {
+    // Windows はキーを離したときもイベントが来る
+    if key.kind == KeyEventKind::Release {
+        return;
+    }
+    let state = app.update.as_ref().map(|s| &s.state);
+    let available = matches!(state, Some(UpdateState::Available { .. }));
+    let finished = matches!(
+        state,
+        Some(UpdateState::UpToDate | UpdateState::Done { .. } | UpdateState::Failed(_))
+    );
+    match key.code {
+        KeyCode::Esc => app.close_update(),
+        KeyCode::Char('n') if available => app.close_update(),
+        KeyCode::Enter | KeyCode::Char('y') if available => app.start_update(),
+        KeyCode::Enter if finished => app.close_update(),
+        KeyCode::Up | KeyCode::Char('k') => app.scroll_update(-1),
+        KeyCode::Down | KeyCode::Char('j') => app.scroll_update(1),
+        KeyCode::PageUp => app.scroll_update(-10),
+        KeyCode::PageDown => app.scroll_update(10),
+        _ => {}
+    }
 }
 
 fn handle_mouse_click(app: &mut App, x: u16, y: u16) {
@@ -370,6 +416,9 @@ fn handle_normal_mode(app: &mut App, key: KeyEvent) {
         // Toggle case ignore: Ctrl+I
         KeyCode::Char('i') if ctrl => app.toggle_ignore_case(),
 
+        // Check for updates: U
+        KeyCode::Char('U') if !ctrl && !alt => app.open_update(),
+
         // Enter edit mode
         KeyCode::Char('i') => {
             // Enter edit mode on left panel at current scroll position
@@ -407,6 +456,7 @@ fn handle_dir_compare_mode(app: &mut App, key: KeyEvent) {
         KeyCode::PageDown if ctrl => app.next_tab(),
         KeyCode::PageUp if ctrl => app.prev_tab(),
         KeyCode::Char('s') if ctrl => do_save(app),
+        KeyCode::Char('U') if !ctrl && !alt => app.open_update(),
         // Vertical navigation
         KeyCode::Down | KeyCode::Char('j') => app.dir_next(),
         KeyCode::Up | KeyCode::Char('k') => app.dir_prev(),
@@ -744,6 +794,7 @@ pub enum MenuAction {
     ToggleWhitespace,
     ToggleCase,
     Save,
+    Update,
 }
 
 fn execute_menu_action(app: &mut App, action: MenuAction) {
@@ -768,5 +819,6 @@ fn execute_menu_action(app: &mut App, action: MenuAction) {
         MenuAction::SelectAll => app.toggle_select_all(),
         MenuAction::ToggleWhitespace => app.toggle_ignore_whitespace(),
         MenuAction::ToggleCase => app.toggle_ignore_case(),
+        MenuAction::Update => app.open_update(),
     }
 }

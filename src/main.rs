@@ -1,11 +1,15 @@
 mod app;
+mod cli_update;
 mod diff;
 mod events;
 mod file_browser;
 mod models;
+mod self_update;
 mod ui;
+mod update;
+mod update_session;
 
-use std::io;
+use std::io::{self, IsTerminal};
 use std::path::PathBuf;
 
 use clap::Parser;
@@ -37,10 +41,25 @@ struct Cli {
     /// Git repository path (default: current directory).
     #[arg(long, value_name = "PATH", default_value = ".")]
     repo: PathBuf,
+
+    /// Update txmerge to the latest release and exit.
+    #[arg(long, conflicts_with_all = ["files", "git", "output", "repo"])]
+    update: bool,
 }
 
 fn main() {
     let cli = Cli::parse();
+
+    // TUI に入る前に終える
+    if cli.update {
+        let code = cli_update::run(
+            &update_session::Updater::system(),
+            &mut io::stdout(),
+            &mut io::stderr(),
+            io::stderr().is_terminal(),
+        );
+        std::process::exit(code);
+    }
 
     // Setup terminal
     enable_raw_mode().expect("enable raw mode");
@@ -89,6 +108,7 @@ fn main() {
     }
 
     let result = run_app(&mut terminal, &mut app);
+    app.shutdown_update();
 
     // Restore terminal
     disable_raw_mode().expect("disable raw mode");
@@ -111,11 +131,36 @@ fn main() {
 
 fn run_app(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>, app: &mut App) -> io::Result<()> {
     loop {
+        app.poll_update();
         terminal.draw(|f| ui::draw(f, app))?;
 
         let should_quit = events::handle_events(app)?;
         if should_quit {
             return Ok(());
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn update_is_accepted_only_alone() {
+        // What: --update 単独は通り（--repo の既定値は併用扱いにしない）、他の指定との併用はエラー。
+        let parse = |args: &[&str]| {
+            Cli::try_parse_from(std::iter::once("txmerge").chain(args.iter().copied()))
+        };
+        assert!(parse(&["--update"]).is_ok_and(|c| c.update));
+        for extra in [
+            &["a", "b"][..],
+            &["--git"],
+            &["--output", "x"],
+            &["--repo", "."],
+        ] {
+            let args = [&["--update"][..], extra].concat();
+            let error = parse(&args).err().expect("accepted");
+            assert_eq!(error.kind(), clap::error::ErrorKind::ArgumentConflict);
         }
     }
 }

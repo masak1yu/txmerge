@@ -20,6 +20,7 @@ A TUI diff and merge tool written in Rust. Inspired by WinMerge/WinXMerge, provi
 - **Mouse support** - Click to edit, scroll wheel, toolbar, tab switching
 - **Undo/Redo** - Full undo/redo support including 3-way base text
 - **Diff options** - Ignore whitespace, ignore case
+- **Self-update** - Check GitHub for a newer release and replace the executable, only when you ask
 
 ## Installation
 
@@ -48,6 +49,20 @@ The binaries are not signed with a developer certificate. If you download the ma
 ```bash
 cargo install --path .
 ```
+
+## Updating
+
+Press `U` (or click `Upd` in the toolbar), or run:
+
+```bash
+txmerge --update
+```
+
+txmerge contacts GitHub only when you ask; there is no automatic check. In the app, the new version and its release notes are shown and nothing is replaced until you confirm. `--update` installs a newer version without asking and exits (status `0` when updated or already up to date, `1` otherwise). The new version is used from the next start.
+
+The download is checked against the SHA-256 published by GitHub and started once with `--version` before it replaces the executable. This detects corruption, not a tampered release.
+
+In-app update works for the prebuilt Linux (x86_64) and macOS (Apple silicon) binaries in a writable directory. It is not available on Windows, for `cargo install` or for cargo build outputs; txmerge shows the [releases page](https://github.com/masak1yu/txmerge/releases/latest) instead.
 
 ## Usage
 
@@ -125,7 +140,7 @@ txmerge opens a 3-way merge view. Press `Ctrl+S` to save the resolved result and
 ## Toolbar
 
 ```
-New Open Save Ref │ Prev Next │ LtR RtL │ AllSel │ ws Aa
+New Open Save Ref │ Prev Next │ LtR RtL │ AllSel │ ws Aa │ Upd
 ```
 
 In 3-way mode, `LtR` and `RtL` become `LtM` and `RtM` (copy to Base/Middle).
@@ -140,6 +155,7 @@ In 3-way mode, `LtR` and `RtL` become `LtM` and `RtM` (copy to Base/Middle).
 | `LtR` `RtL` | Copy left→right / right→left (2-way); left→base / right→base (3-way) |
 | `AllSel` | Toggle select-all mode — next copy operation applies to all diffs |
 | `ws` `Aa` | Toggle whitespace / case ignore |
+| `Upd` | Check for updates |
 
 ### Select-all copy
 
@@ -222,6 +238,15 @@ Press `AllSel` (turns green) to enter select-all mode, then press `LtR` or `RtL`
 | `F9` | Toggle whitespace ignore |
 | `Ctrl+I` | Toggle case ignore |
 
+### Update
+
+| Key | Action |
+|-----|--------|
+| `U` | Check for updates (normal and directory compare mode) |
+| `Enter` / `y` | Install the new version |
+| `↑` / `↓` | Scroll release notes |
+| `Esc` / `n` | Close (`Esc` also cancels a check or download) |
+
 ## Dependencies
 
 - [ratatui](https://github.com/ratatui/ratatui) - Terminal UI framework
@@ -229,6 +254,8 @@ Press `AllSel` (turns green) to enter select-all mode, then press `LtR` or `RtL`
 - [similar](https://github.com/mitsuhiko/similar) - Diff algorithm (Myers/Patience)
 - [clap](https://github.com/clap-rs/clap) - CLI argument parsing
 - [chrono](https://github.com/chronotope/chrono) - Timezone-aware timestamp formatting
+- [ureq](https://github.com/algesten/ureq) - HTTPS client for updates
+- [serde_json](https://github.com/serde-rs/json), [sha2](https://github.com/RustCrypto/hashes), [flate2](https://github.com/rust-lang/flate2-rs), [tar](https://github.com/alexcrichton/tar-rs) - Release parsing, verification and extraction
 
 ## License
 

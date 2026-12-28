@@ -100,8 +100,12 @@ fn menu_items() -> Vec<MenuItem> {
             action: Some(MenuAction::ToggleCase),
         },
         MenuItem {
-            label: " ",
+            label: " \u{2502} ",
             action: None,
+        },
+        MenuItem {
+            label: "Upd",
+            action: Some(MenuAction::Update),
         },
     ]
 }
@@ -192,9 +196,10 @@ pub fn draw(f: &mut Frame, app: &App, area: Rect) {
                         active
                     }
                 }
-                Some(MenuAction::New) | Some(MenuAction::Open) | Some(MenuAction::Refresh) => {
-                    active
-                }
+                Some(MenuAction::New)
+                | Some(MenuAction::Open)
+                | Some(MenuAction::Refresh)
+                | Some(MenuAction::Update) => active,
                 Some(_) => {
                     if has_diff {
                         active

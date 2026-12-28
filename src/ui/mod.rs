@@ -4,6 +4,7 @@ pub mod menu_bar;
 pub mod status_bar;
 pub mod tab_bar;
 pub mod three_way_view;
+mod update_dialog;
 
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Direction, Flex, Layout, Rect};
@@ -94,6 +95,7 @@ pub fn draw(f: &mut Frame, app: &App) {
         AppMode::CloseTabConfirm => {
             draw_close_tab_confirm_dialog(f, main_area);
         }
+        AppMode::Update => update_dialog::draw(f, app, main_area),
         AppMode::Normal | AppMode::Editing => {}
     }
 
