@@ -74,20 +74,6 @@ fn output_keeps_crlf() {
 }
 
 #[test]
-#[ignore = "known bug: #10"]
-fn shift_jis_is_not_destroyed() {
-    // What: Shift_JIS のファイルを開いて保存しても中身が残る。
-    assert_round_trip(b"\x93\xfa\x96\x7b\n");
-}
-
-#[test]
-#[ignore = "known bug: #10"]
-fn binary_is_not_destroyed() {
-    // What: バイナリを開いて保存しても中身が残る。
-    assert_round_trip(b"\x00\x01\xff\xfe");
-}
-
-#[test]
 #[ignore = "known bug: #11"]
 fn three_way_save_writes_the_base() {
     // What: --output 無しの 3-way で、Base へのコピーがファイルに保存される。
