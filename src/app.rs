@@ -92,6 +92,8 @@ pub struct TabState {
     pub select_all: bool,
     /// 読めなかったファイルと理由。ある間はタブ全体を読み取り専用にする
     pub load_error: Option<String>,
+    /// 保存先が `--output` になるタブ。起動時に開いた 3-way だけ
+    pub is_output: bool,
     undo_stack: Vec<TextSnapshot>,
     redo_stack: Vec<TextSnapshot>,
 }
@@ -119,6 +121,7 @@ impl TabState {
             modified: Modified::default(),
             select_all: false,
             load_error: None,
+            is_output: false,
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
         }
@@ -1307,6 +1310,20 @@ impl App {
         }
     }
 
+    /// 表示中のタブの保存先を `path` にする
+    pub fn set_output(&mut self, path: PathBuf) {
+        self.output_path = Some(path);
+        self.active_tab_mut().is_output = true;
+    }
+
+    /// 終了前に確認が要るタブ。`--output` のタブは、保存せずに終えることが「解決しない」の意思表示になる
+    pub fn first_tab_to_confirm(&self) -> Option<usize> {
+        self.tabs
+            .iter()
+            .position(|t| t.has_unsaved_changes() && !t.is_output)
+    }
+
+    #[cfg(test)]
     pub fn any_unsaved(&self) -> bool {
         self.tabs.iter().any(TabState::has_unsaved_changes)
     }

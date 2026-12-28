@@ -3,6 +3,7 @@
 mod known_bugs;
 mod line_endings;
 mod open;
+mod output;
 mod render;
 mod save;
 mod unreadable;
@@ -69,8 +70,10 @@ impl Tui {
 
     fn open_3way(left: &Path, base: &Path, right: &Path, output: Option<PathBuf>) -> Self {
         let mut app = App::new();
-        app.output_path = output;
         app.open_files_3way(left.into(), base.into(), right.into());
+        if let Some(output) = output {
+            app.set_output(output);
+        }
         Self { app }
     }
 

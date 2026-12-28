@@ -3,7 +3,7 @@ use crossterm::event::{
 };
 use std::time::Duration;
 
-use crate::app::{App, AppMode, PanelSide, PendingOpen, TabState};
+use crate::app::{App, AppMode, PanelSide, PendingOpen};
 use crate::file_browser::FileBrowser;
 use crate::ui::{self, menu_bar, tab_bar};
 use crate::update_session::UpdateState;
@@ -448,8 +448,8 @@ fn handle_normal_mode(app: &mut App, key: KeyEvent) {
 }
 
 fn request_quit(app: &mut App) {
-    // In mergetool mode, just exit (main.rs sets exit code from output_saved)
-    if app.output_path.is_some() || !app.any_unsaved() {
+    // main.rs sets the mergetool exit code from output_saved
+    if app.first_tab_to_confirm().is_none() {
         app.should_quit = true;
     } else {
         app.mode = AppMode::SaveConfirm;
@@ -488,7 +488,7 @@ fn handle_dir_compare_mode(app: &mut App, key: KeyEvent) {
 
 /// Save: use direct write when --output is set (mergetool), otherwise open dialog.
 fn do_save(app: &mut App) {
-    if app.output_path.is_some() {
+    if app.active_tab().is_output {
         app.save_to_output();
     } else {
         app.save_files();
@@ -634,8 +634,9 @@ fn file_browser_select(app: &mut App, path: std::path::PathBuf) {
             app.file_browser = None;
             app.mode = AppMode::Normal;
             let open = std::mem::take(&mut app.pending_open);
-            // 同じタブで開くと、変更も Undo の履歴も失われる
-            if app.active_tab().has_unsaved_changes() {
+            // 同じタブで開くと、変更も Undo の履歴も失われる。
+            // --output のタブでは、関係のない内容が出力先に書かれてしまう
+            if app.active_tab().has_unsaved_changes() || app.active_tab().is_output {
                 app.new_tab();
             }
             if open.three_way {
@@ -760,11 +761,12 @@ fn handle_save_browser_mode(app: &mut App, key: KeyEvent) {
 fn handle_save_confirm(app: &mut App, key: KeyEvent) {
     match key.code {
         KeyCode::Char('s') => {
-            // 確認は全タブが対象なので、表示中のタブが未保存とは限らない
-            if !app.active_tab().has_unsaved_changes()
-                && let Some(unsaved) = app.tabs.iter().position(TabState::has_unsaved_changes)
+            // 確認は全タブが対象なので、表示中のタブが対象とは限らない
+            let active = app.active_tab();
+            if (!active.has_unsaved_changes() || active.is_output)
+                && let Some(tab) = app.first_tab_to_confirm()
             {
-                app.switch_tab(unsaved);
+                app.switch_tab(tab);
             }
             app.save_files();
         }

@@ -15,7 +15,8 @@ mod update_session;
 use std::io::{self, IsTerminal};
 use std::path::PathBuf;
 
-use clap::Parser;
+use clap::error::ErrorKind;
+use clap::{CommandFactory, Parser};
 use crossterm::event::{DisableMouseCapture, EnableMouseCapture};
 use crossterm::execute;
 use crossterm::terminal::{
@@ -50,8 +51,24 @@ struct Cli {
     update: bool,
 }
 
+impl Cli {
+    /// 3-way でなければ `--output` に書く Base が無い
+    fn validate(&self) -> Result<(), clap::Error> {
+        if self.output.is_some() && (self.git || self.files.len() != 3) {
+            return Err(Cli::command().error(
+                ErrorKind::WrongNumberOfValues,
+                "--output requires three files: <left> <base> <right>",
+            ));
+        }
+        Ok(())
+    }
+}
+
 fn main() {
     let cli = Cli::parse();
+    if let Err(e) = cli.validate() {
+        e.exit();
+    }
 
     // TUI に入る前に終える
     if cli.update {
@@ -72,10 +89,6 @@ fn main() {
     let mut terminal = Terminal::new(backend).expect("create terminal");
 
     let mut app = App::new();
-
-    if let Some(out) = cli.output {
-        app.output_path = Some(out);
-    }
 
     // Open files/directories if provided via CLI
     if cli.git {
@@ -105,6 +118,9 @@ fn main() {
                 let base = cli.files[1].clone();
                 let right = cli.files[2].clone();
                 app.active_tab_mut().open_files_3way(left, base, right);
+                if let Some(output) = cli.output {
+                    app.set_output(output);
+                }
             }
             _ => {}
         }
@@ -147,6 +163,23 @@ fn run_app(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>, app: &mut App)
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn output_requires_three_files() {
+        // What: --output はファイル 3 つのときだけ通る。
+        let valid = |args: &[&str]| {
+            Cli::try_parse_from(std::iter::once("txmerge").chain(args.iter().copied()))
+                .unwrap()
+                .validate()
+                .is_ok()
+        };
+        assert!(valid(&["l", "b", "r", "--output", "o"]));
+        assert!(valid(&["l", "r"]));
+        assert!(!valid(&["--output", "o"]));
+        assert!(!valid(&["l", "r", "--output", "o"]));
+        assert!(!valid(&["l", "b", "r", "x", "--output", "o"]));
+        assert!(!valid(&["--git", "a", "b", "c", "--output", "o"]));
+    }
 
     #[test]
     fn update_is_accepted_only_alone() {

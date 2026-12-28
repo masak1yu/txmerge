@@ -135,7 +135,7 @@ pub fn draw(f: &mut Frame, app: &App, area: Rect) {
             Span::styled(error.as_str(), yellow),
         ])
     } else {
-        let mergetool_info = app.output_path.as_ref().map(|p| {
+        let mergetool_info = app.output_path.as_ref().filter(|_| tab.is_output).map(|p| {
             let name = p
                 .file_name()
                 .map(|n| n.to_string_lossy().to_string())
@@ -146,7 +146,7 @@ pub fn draw(f: &mut Frame, app: &App, area: Rect) {
 
         let keys = if tab.is_dir_compare {
             " ↑↓/jk:navigate  Enter:open  ^T:new  ^W:close  ^Q:quit"
-        } else if app.output_path.is_some() {
+        } else if tab.is_output {
             " ^S:save-result  ^Z:undo  F7/F8:diff  Alt+<->:copy  ^Q:quit"
         } else {
             " ^O:open i:edit F7/F8:diff Alt+<->:copy ^S:save ^Z:undo ^T:new ^W:close ^Q:quit"
