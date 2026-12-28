@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::diff::dir_compare::scan_dirs;
 use crate::diff::engine::{DiffOptions, compute_diff};
@@ -71,6 +71,8 @@ pub struct TabState {
     pub edit_state: Option<EditState>,
     pub has_unsaved_changes: bool,
     pub select_all: bool,
+    /// 読めなかったファイルと理由。ある間はタブ全体を読み取り専用にする
+    pub load_error: Option<String>,
     undo_stack: Vec<TextSnapshot>,
     redo_stack: Vec<TextSnapshot>,
 }
@@ -96,6 +98,7 @@ impl TabState {
             edit_state: None,
             has_unsaved_changes: false,
             select_all: false,
+            load_error: None,
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
         }
@@ -138,6 +141,7 @@ impl TabState {
         self.three_way_result = None;
         self.is_three_way = false;
         self.is_dir_compare = true;
+        self.load_error = None;
         self.dir_result = Some(result);
         self.has_unsaved_changes = false;
         self.h_scroll = 0;
@@ -146,9 +150,24 @@ impl TabState {
         self.redo_stack.clear();
     }
 
+    /// 読めなければ `load_error` に残して空を返す
+    fn load(&mut self, path: &Path) -> Vec<String> {
+        match read_text(path) {
+            Ok(text) => str_to_lines(&text),
+            Err(reason) => {
+                let name = path.file_name().unwrap_or(path.as_os_str());
+                // 最初の 1 件だけ残す: ステータスバーは 1 行しかない
+                self.load_error
+                    .get_or_insert(format!("Cannot read {}: {reason}", name.to_string_lossy()));
+                str_to_lines("")
+            }
+        }
+    }
+
     pub fn open_files(&mut self, left: PathBuf, right: PathBuf) {
-        self.left_buf = str_to_lines(&fs::read_to_string(&left).unwrap_or_default());
-        self.right_buf = str_to_lines(&fs::read_to_string(&right).unwrap_or_default());
+        self.load_error = None;
+        self.left_buf = self.load(&left);
+        self.right_buf = self.load(&right);
         self.left_path = Some(left);
         self.right_path = Some(right);
         self.base_path = None;
@@ -163,9 +182,10 @@ impl TabState {
     }
 
     pub fn open_files_3way(&mut self, left: PathBuf, base: PathBuf, right: PathBuf) {
-        self.left_buf = str_to_lines(&fs::read_to_string(&left).unwrap_or_default());
-        self.base_buf = str_to_lines(&fs::read_to_string(&base).unwrap_or_default());
-        self.right_buf = str_to_lines(&fs::read_to_string(&right).unwrap_or_default());
+        self.load_error = None;
+        self.left_buf = self.load(&left);
+        self.base_buf = self.load(&base);
+        self.right_buf = self.load(&right);
         self.left_path = Some(left);
         self.base_path = Some(base);
         self.right_path = Some(right);
@@ -657,6 +677,7 @@ impl TabState {
         self.base_path = None;
         self.is_three_way = is_three_way;
         self.is_dir_compare = false;
+        self.load_error = None;
         self.dir_result = None;
         self.has_unsaved_changes = false;
         self.h_scroll = 0;
@@ -1258,7 +1279,20 @@ impl App {
         self.active_tab_mut().h_scroll_left(amount);
     }
 
+    /// 読めなかったファイルがあれば理由を出して true
+    fn refuse_if_read_only(&mut self) -> bool {
+        let Some(error) = &self.active_tab().load_error else {
+            return false;
+        };
+        let message = format!("Read-only. {error}");
+        self.set_status(&message);
+        true
+    }
+
     pub fn copy_left_to_right(&mut self) {
+        if self.refuse_if_read_only() {
+            return;
+        }
         if self.active_tab().select_all {
             self.active_tab_mut().copy_all_left_to_right();
             self.active_tab_mut().select_all = false;
@@ -1268,6 +1302,9 @@ impl App {
     }
 
     pub fn copy_right_to_left(&mut self) {
+        if self.refuse_if_read_only() {
+            return;
+        }
         if self.active_tab().select_all {
             self.active_tab_mut().copy_all_right_to_left();
             self.active_tab_mut().select_all = false;
@@ -1277,10 +1314,16 @@ impl App {
     }
 
     pub fn copy_left_to_right_and_next(&mut self) {
+        if self.refuse_if_read_only() {
+            return;
+        }
         self.active_tab_mut().copy_left_to_right_and_next();
     }
 
     pub fn copy_right_to_left_and_next(&mut self) {
+        if self.refuse_if_read_only() {
+            return;
+        }
         self.active_tab_mut().copy_right_to_left_and_next();
     }
 
@@ -1320,6 +1363,7 @@ impl App {
         tab.three_way_result = None;
         tab.is_three_way = false;
         tab.is_dir_compare = true;
+        tab.load_error = None;
         tab.dir_result = Some(result);
         tab.has_unsaved_changes = false;
         tab.h_scroll = 0;
@@ -1414,6 +1458,9 @@ impl App {
     }
 
     pub fn enter_edit_mode(&mut self, panel: PanelSide, display_line: usize, col: usize) {
+        if self.refuse_if_read_only() {
+            return;
+        }
         self.active_tab_mut()
             .enter_edit_mode(panel, display_line, col);
         self.mode = AppMode::Editing;
@@ -1499,6 +1546,9 @@ impl App {
     /// Mergetool mode: write base (middle) panel directly to output_path.
     /// Returns true on success.
     pub fn save_to_output(&mut self) -> bool {
+        if self.refuse_if_read_only() {
+            return false;
+        }
         let path = match &self.output_path {
             Some(p) => p.clone(),
             None => return false,
@@ -1524,6 +1574,10 @@ impl App {
 
     /// Start save flow — always opens file browser dialog for confirmation.
     pub fn save_files(&mut self) {
+        if self.refuse_if_read_only() {
+            self.mode = AppMode::Normal;
+            return;
+        }
         let left_path = self.active_tab().left_path.clone();
         let (default_name, start_dir) = Self::save_defaults(&left_path, "untitled_left.txt");
         let mut browser = FileBrowser::new_save(&default_name);
@@ -1557,6 +1611,20 @@ impl App {
 // ============================================================
 // Module-level helpers
 // ============================================================
+
+/// 存在しないパスは空として扱う: 新規ファイルや片側だけの比較で使う
+fn read_text(path: &Path) -> Result<String, String> {
+    let bytes = match fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(String::new()),
+        Err(e) => return Err(e.to_string()),
+    };
+    // NUL は UTF-8 としては正しいので、変換の成否だけではバイナリを見分けられない
+    if bytes.contains(&0) {
+        return Err("binary file".to_string());
+    }
+    String::from_utf8(bytes).map_err(|_| "not UTF-8 text".to_string())
+}
 
 /// Convert a string (e.g. from file I/O) to a per-pane line buffer.
 pub fn str_to_lines(text: &str) -> Vec<String> {

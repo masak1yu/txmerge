@@ -511,15 +511,22 @@ fn refresh_files(app: &mut App) {
         let right = app.active_tab().right_path.clone();
         if let (Some(left), Some(base), Some(right)) = (left, base, right) {
             app.open_files_3way(left, base, right);
-            app.set_status("Refreshed from disk");
+            set_refreshed(app);
         }
     } else {
         let left = app.active_tab().left_path.clone();
         let right = app.active_tab().right_path.clone();
         if let (Some(left), Some(right)) = (left, right) {
             app.open_files(left, right);
-            app.set_status("Refreshed from disk");
+            set_refreshed(app);
         }
+    }
+}
+
+fn set_refreshed(app: &mut App) {
+    // 読めなかった理由の表示を隠さない
+    if app.active_tab().load_error.is_none() {
+        app.set_status("Refreshed from disk");
     }
 }
 

@@ -2,6 +2,7 @@
 
 mod known_bugs;
 mod render;
+mod unreadable;
 
 use std::fs;
 use std::path::{Path, PathBuf};

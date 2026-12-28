@@ -86,6 +86,10 @@ txmerge --git --repo /path/to/repo HEAD main
 txmerge
 ```
 
+### Files that cannot be read
+
+txmerge reads UTF-8 text. If a file is binary, uses another encoding or cannot be read, the tab is read-only: the reason is shown in the status bar, and editing, copying and saving are disabled so that the file is not overwritten. A path that does not exist opens as an empty file.
+
 ## Git Integration
 
 ### As git difftool

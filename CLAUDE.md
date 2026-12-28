@@ -41,7 +41,7 @@ src/
 
 ```bash
 cargo build                                    # Build
-cargo test                                     # Run tests (108 tests)
+cargo test                                     # Run tests (114 tests)
 cargo test -- --ignored                        # Also download the published release
 cargo run -- --update                          # Self-update (refused for cargo builds)
 cargo run -- <left> <right>                    # 2-way diff (files or dirs)
@@ -59,6 +59,7 @@ cargo run                                      # Blank screen, click or 'i' to e
 - **3-way copy targets Base**: In 3-way mode, Alt+Right = Left→Base, Alt+Left = Right→Base.
 - **h_scroll**: Horizontal scroll offset per tab. Applied via `Paragraph::scroll((0, h_scroll))`. Reset on file open.
 - **select_all**: Bool per tab. When true, copy_left_to_right/right_to_left copies all diffs instead of current. Cleared after copy.
+- **Unreadable files lock the tab**: If any file cannot be read as UTF-8 text, `load_error` is set and edit/copy/save are refused. Missing paths open as empty.
 - **Update is manual**: No automatic check or restart. Tests never connect to GitHub (inject `Updater`).
 - **Dir compare**: TabState.is_dir_compare flag. DirCompareResult holds entry list + selected index. Scroll computed per-frame in dir_view::draw. Enter key opens selected entry in new tab as 2-way diff.
 

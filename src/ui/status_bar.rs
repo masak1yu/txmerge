@@ -129,6 +129,11 @@ pub fn draw(f: &mut Frame, app: &App, area: Rect) {
         ])
     } else if let Some(msg) = status_msg {
         Line::from(vec![Span::styled(" ", bg), Span::styled(msg, green)])
+    } else if let Some(error) = &tab.load_error {
+        Line::from(vec![
+            Span::styled(" [read-only] ", yellow),
+            Span::styled(error.as_str(), yellow),
+        ])
     } else {
         let mergetool_info = app.output_path.as_ref().map(|p| {
             let name = p
