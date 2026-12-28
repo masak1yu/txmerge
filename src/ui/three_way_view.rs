@@ -49,32 +49,21 @@ pub fn draw(f: &mut Frame, app: &App, area: Rect) {
         ])
         .split(area);
 
+    let mark = |panel| if tab.is_modified(panel) { "[*] " } else { "" };
     let left_title = tab
         .left_path
         .as_ref()
-        .map(|p| {
-            format!(
-                " {}{} ",
-                if tab.has_unsaved_changes { "[*] " } else { "" },
-                p.display()
-            )
-        })
+        .map(|p| format!(" {}{} ", mark(PanelSide::Left), p.display()))
         .unwrap_or_else(|| " (no file) ".to_string());
     let base_title = tab
         .base_path
         .as_ref()
-        .map(|p| format!(" {} ", p.display()))
+        .map(|p| format!(" {}{} ", mark(PanelSide::Base), p.display()))
         .unwrap_or_else(|| " (middle) ".to_string());
     let right_title = tab
         .right_path
         .as_ref()
-        .map(|p| {
-            format!(
-                " {}{} ",
-                if tab.has_unsaved_changes { "[*] " } else { "" },
-                p.display()
-            )
-        })
+        .map(|p| format!(" {}{} ", mark(PanelSide::Right), p.display()))
         .unwrap_or_else(|| " (no file) ".to_string());
 
     let border_style = Style::default().fg(Color::Rgb(60, 60, 70));

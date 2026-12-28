@@ -3,7 +3,7 @@ use crossterm::event::{
 };
 use std::time::Duration;
 
-use crate::app::{App, AppMode, PanelSide};
+use crate::app::{App, AppMode, PanelSide, TabState};
 use crate::file_browser::FileBrowser;
 use crate::ui::{self, menu_bar, tab_bar};
 use crate::update_session::UpdateState;
@@ -24,7 +24,9 @@ pub fn handle_event(app: &mut App, event: Event) {
             AppMode::OpenLeft | AppMode::OpenRight | AppMode::OpenBase => {
                 handle_file_browser_mode(app, key)
             }
-            AppMode::SaveLeft | AppMode::SaveRight => handle_save_browser_mode(app, key),
+            AppMode::SaveLeft | AppMode::SaveBase | AppMode::SaveRight => {
+                handle_save_browser_mode(app, key)
+            }
             AppMode::OpenChooseMode => handle_choose_mode(app, key),
             AppMode::SaveConfirm => handle_save_confirm(app, key),
             AppMode::CloseTabConfirm => handle_close_tab_confirm(app, key),
@@ -116,6 +118,7 @@ fn handle_mouse_click(app: &mut App, x: u16, y: u16) {
             | AppMode::OpenRight
             | AppMode::OpenBase
             | AppMode::SaveLeft
+            | AppMode::SaveBase
             | AppMode::SaveRight
     ) && let Some(rect) = ui::file_browser_list_rect()
         && x >= rect.x
@@ -189,13 +192,17 @@ fn handle_mouse_click(app: &mut App, x: u16, y: u16) {
     if app.tabs.len() > 1
         && let Some(action) = tab_bar::hit_test(x, y)
     {
+        // 編集を確定しないと、未保存と判定されずにタブが閉じる
+        if app.mode == AppMode::Editing {
+            app.exit_edit_mode();
+        }
         match action {
             tab_bar::TabBarAction::SwitchTab(idx) => {
                 app.switch_tab(idx);
             }
             tab_bar::TabBarAction::CloseTab(idx) => {
                 app.switch_tab(idx);
-                if app.active_tab().has_unsaved_changes {
+                if app.active_tab().has_unsaved_changes() {
                     app.mode = AppMode::CloseTabConfirm;
                 } else {
                     app.close_tab();
@@ -327,7 +334,7 @@ fn handle_normal_mode(app: &mut App, key: KeyEvent) {
         // Close tab: Ctrl+W
         KeyCode::Char('w') if ctrl => {
             if app.tabs.len() > 1 {
-                if app.active_tab().has_unsaved_changes {
+                if app.active_tab().has_unsaved_changes() {
                     app.mode = AppMode::CloseTabConfirm;
                 } else {
                     app.close_tab();
@@ -489,7 +496,7 @@ fn refresh_files(app: &mut App) {
         app.exit_edit_mode();
     }
 
-    let editing_dirty = app.active_tab().has_unsaved_changes
+    let editing_dirty = app.active_tab().has_unsaved_changes()
         || app
             .active_tab()
             .edit_state
@@ -711,32 +718,7 @@ fn handle_save_browser_mode(app: &mut App, key: KeyEvent) {
             let save_path = app.file_browser.as_ref().and_then(|b| b.save_path());
 
             if let Some(path) = save_path {
-                match app.mode {
-                    AppMode::SaveLeft => {
-                        let left_text = app.active_tab().left_text();
-                        let _ = std::fs::write(&path, &left_text);
-                        app.active_tab_mut().left_path = Some(path);
-                        // Continue to save right
-                        let right_path = app.active_tab().right_path.clone();
-                        let (default_name, start_dir) =
-                            App::save_defaults(&right_path, "untitled_right.txt");
-                        let mut browser = FileBrowser::new_save(&default_name);
-                        browser.current_dir = start_dir;
-                        browser.read_dir();
-                        app.file_browser = Some(browser);
-                        app.mode = AppMode::SaveRight;
-                    }
-                    AppMode::SaveRight => {
-                        let right_text = app.active_tab().right_text();
-                        let _ = std::fs::write(&path, &right_text);
-                        app.active_tab_mut().right_path = Some(path);
-                        app.file_browser = None;
-                        app.mode = AppMode::Normal;
-                        app.active_tab_mut().has_unsaved_changes = false;
-                        app.set_status("Saved");
-                    }
-                    _ => {}
-                }
+                app.save_pane(path);
             }
         }
         KeyCode::Backspace => {
@@ -761,8 +743,8 @@ fn handle_save_confirm(app: &mut App, key: KeyEvent) {
     match key.code {
         KeyCode::Char('s') => {
             // 確認は全タブが対象なので、表示中のタブが未保存とは限らない
-            if !app.active_tab().has_unsaved_changes
-                && let Some(unsaved) = app.tabs.iter().position(|t| t.has_unsaved_changes)
+            if !app.active_tab().has_unsaved_changes()
+                && let Some(unsaved) = app.tabs.iter().position(TabState::has_unsaved_changes)
             {
                 app.switch_tab(unsaved);
             }
@@ -782,7 +764,8 @@ fn handle_close_tab_confirm(app: &mut App, key: KeyEvent) {
     match key.code {
         KeyCode::Char('s') => {
             // Save then close
-            app.save_files();
+            app.mode = AppMode::Normal;
+            do_save(app);
             // After save flow completes, user would need to close again.
             // For now, just go back to normal mode (save dialog takes over).
         }

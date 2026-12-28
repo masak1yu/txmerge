@@ -98,7 +98,7 @@ pub fn draw(f: &mut Frame, app: &App, area: Rect) {
 
         // Tab title
         let title = tab.title();
-        let modified = if tab.has_unsaved_changes { "*" } else { "" };
+        let modified = if tab.has_unsaved_changes() { "*" } else { "" };
         let label = format!(" {}{} ", modified, title);
         let label_width = unicode_display_width(&label);
 

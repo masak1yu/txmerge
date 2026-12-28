@@ -6,25 +6,17 @@ use std::fs;
 use crossterm::event::{KeyCode, KeyModifiers};
 
 use super::{Dir, Tui, pair, read, three};
-use crate::app::AppMode;
 
-/// 保存の段数が変わっても通るように、ダイアログが残る間は Enter する
-fn save_all(tui: &mut Tui) {
-    tui.ctrl('s');
-    for _ in 0..4 {
-        if tui.app.mode != AppMode::Normal {
-            tui.key(KeyCode::Enter);
-        }
-    }
-}
-
+/// 左の先頭に 1 文字足して保存すると、他のバイトは変わらない
 fn assert_round_trip(content: &[u8]) {
     let dir = Dir::new();
     let left = dir.file("left.txt", content);
     let right = dir.file("right.txt", content);
-    save_all(&mut Tui::open(&left, &right));
-    assert_eq!(fs::read(&left).unwrap(), content);
-    assert_eq!(fs::read(&right).unwrap(), content);
+    let mut tui = Tui::open(&left, &right);
+    tui.key(KeyCode::Char('i'));
+    tui.type_str("z");
+    tui.save();
+    assert_eq!(fs::read(&left).unwrap(), [b"z", content].concat());
 }
 
 #[test]
@@ -59,7 +51,12 @@ fn missing_final_newline_is_kept() {
 #[ignore = "known bug: #9"]
 fn newline_only_file_is_kept() {
     // What: 改行 1 つだけのファイルが空にならない。
-    assert_round_trip(b"\n");
+    let dir = Dir::new();
+    let (left, right) = pair(&dir, "\n", "b\n");
+    let mut tui = Tui::open(&left, &right);
+    tui.alt(KeyCode::Right);
+    tui.save();
+    assert_eq!(read(&right), "\n");
 }
 
 #[test]
@@ -71,70 +68,6 @@ fn output_keeps_crlf() {
     let output = dir.path("merged.txt");
     Tui::open_3way(&left, &base, &right, Some(output.clone())).ctrl('s');
     assert_eq!(read(&output), "a\r\n");
-}
-
-#[test]
-#[ignore = "known bug: #11"]
-fn three_way_save_writes_the_base() {
-    // What: --output 無しの 3-way で、Base へのコピーがファイルに保存される。
-    let dir = Dir::new();
-    let [left, base, right] = three(&dir, "L\n", "B\n", "B\n");
-    let mut tui = Tui::open_3way(&left, &base, &right, None);
-    tui.alt(KeyCode::Right);
-    save_all(&mut tui);
-    assert_eq!(read(&base), "L\n");
-}
-
-/// 存在しないフォルダを保存先に入力して、左右の保存を確定する
-fn save_into_missing_dir() -> (Dir, Tui) {
-    let dir = Dir::new();
-    let (left, right) = pair(&dir, "a\n", "b\n");
-    let mut tui = Tui::open(&left, &right);
-    tui.alt(KeyCode::Right);
-    tui.ctrl('s');
-    for name in ["left.txt", "right.txt"] {
-        if tui.app.mode == AppMode::Normal {
-            break;
-        }
-        for _ in name.chars() {
-            tui.key(KeyCode::Backspace);
-        }
-        tui.type_str(&format!("no_such_dir/{name}"));
-        tui.key(KeyCode::Enter);
-    }
-    (dir, tui)
-}
-
-#[test]
-#[ignore = "known bug: #12"]
-fn failed_save_keeps_unsaved() {
-    // What: 書き込みに失敗したら未保存のまま（終了時に確認が出る）。
-    let (_dir, mut tui) = save_into_missing_dir();
-    // エラー表示が残る直し方でも確かめられるように閉じる
-    tui.key(KeyCode::Esc);
-    assert!(tui.quit_asks());
-}
-
-#[test]
-#[ignore = "known bug: #12"]
-fn failed_save_is_not_reported_as_saved() {
-    // What: 書き込みに失敗したら Saved と表示しない。
-    let (_dir, tui) = save_into_missing_dir();
-    let screen = tui.screen(120, 30);
-    assert!(!screen.contains("Saved"), "{screen}");
-}
-
-#[test]
-#[ignore = "known bug: #12"]
-fn undo_after_save_is_unsaved() {
-    // What: 保存後に Undo するとファイルと食い違うので、未保存になる。
-    let dir = Dir::new();
-    let (left, right) = pair(&dir, "a\n", "b\n");
-    let mut tui = Tui::open(&left, &right);
-    tui.alt(KeyCode::Right);
-    tui.save();
-    tui.ctrl('z');
-    assert!(tui.quit_asks());
 }
 
 const LEFT: &str = "1\nx\n2\ny\n3\n";
@@ -187,6 +120,7 @@ fn file_dialogs_render_on_a_short_terminal() {
     let dir = Dir::new();
     let (left, right) = pair(&dir, "a\n", "b\n");
     let mut tui = Tui::open(&left, &right);
+    tui.alt(KeyCode::Right);
     tui.ctrl('s');
     for height in 1..=3 {
         tui.screen(80, height);

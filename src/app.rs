@@ -20,6 +20,7 @@ pub enum AppMode {
     OpenBase,
     OpenChooseMode,
     SaveLeft,
+    SaveBase,
     SaveRight,
     SaveConfirm,
     CloseTabConfirm,
@@ -41,11 +42,18 @@ pub struct EditState {
     pub dirty: bool,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Default)]
 struct TextSnapshot {
     left_buf: Vec<String>,
     right_buf: Vec<String>,
     base_buf: Vec<String>,
+}
+
+#[derive(Default)]
+struct Modified {
+    left: bool,
+    right: bool,
+    base: bool,
 }
 
 // ============================================================
@@ -69,7 +77,10 @@ pub struct TabState {
     pub scroll_offset: usize,
     pub h_scroll: usize,
     pub edit_state: Option<EditState>,
-    pub has_unsaved_changes: bool,
+    /// 最後に読み込み・保存した内容
+    saved: TextSnapshot,
+    /// `saved` と違うペイン
+    modified: Modified,
     pub select_all: bool,
     /// 読めなかったファイルと理由。ある間はタブ全体を読み取り専用にする
     pub load_error: Option<String>,
@@ -96,7 +107,8 @@ impl TabState {
             scroll_offset: 0,
             h_scroll: 0,
             edit_state: None,
-            has_unsaved_changes: false,
+            saved: TextSnapshot::default(),
+            modified: Modified::default(),
             select_all: false,
             load_error: None,
             undo_stack: Vec::new(),
@@ -143,7 +155,7 @@ impl TabState {
         self.is_dir_compare = true;
         self.load_error = None;
         self.dir_result = Some(result);
-        self.has_unsaved_changes = false;
+        self.mark_all_saved();
         self.h_scroll = 0;
         self.scroll_offset = 0;
         self.undo_stack.clear();
@@ -174,7 +186,7 @@ impl TabState {
         self.base_buf = vec![String::new()];
         self.is_three_way = false;
         self.three_way_result = None;
-        self.has_unsaved_changes = false;
+        self.mark_all_saved();
         self.h_scroll = 0;
         self.undo_stack.clear();
         self.redo_stack.clear();
@@ -191,7 +203,7 @@ impl TabState {
         self.right_path = Some(right);
         self.is_three_way = true;
         self.diff_result = None;
-        self.has_unsaved_changes = false;
+        self.mark_all_saved();
         self.h_scroll = 0;
         self.undo_stack.clear();
         self.redo_stack.clear();
@@ -309,6 +321,45 @@ impl TabState {
         }
     }
 
+    pub fn has_unsaved_changes(&self) -> bool {
+        self.modified.left || self.modified.right || self.modified.base
+    }
+
+    pub fn is_modified(&self, panel: PanelSide) -> bool {
+        match panel {
+            PanelSide::Left => self.modified.left,
+            PanelSide::Right => self.modified.right,
+            PanelSide::Base => self.modified.base,
+        }
+    }
+
+    // 描画のたびに比べない: 大きなファイルでは全行の比較が重い
+    fn update_modified(&mut self) {
+        // 空のファイルは [] と [""] の両方で表される
+        let differs = |a: &[String], b: &[String]| a != b && buf_to_text(a) != buf_to_text(b);
+        self.modified = Modified {
+            left: differs(&self.left_buf, &self.saved.left_buf),
+            right: differs(&self.right_buf, &self.saved.right_buf),
+            base: differs(&self.base_buf, &self.saved.base_buf),
+        };
+    }
+
+    fn mark_all_saved(&mut self) {
+        for panel in [PanelSide::Left, PanelSide::Base, PanelSide::Right] {
+            self.mark_saved(panel);
+        }
+    }
+
+    pub fn mark_saved(&mut self, panel: PanelSide) {
+        let buf = self.buf(panel).to_vec();
+        match panel {
+            PanelSide::Left => self.saved.left_buf = buf,
+            PanelSide::Right => self.saved.right_buf = buf,
+            PanelSide::Base => self.saved.base_buf = buf,
+        }
+        self.update_modified();
+    }
+
     pub fn undo_stack_is_empty(&self) -> bool {
         self.undo_stack.is_empty()
     }
@@ -333,7 +384,7 @@ impl TabState {
             self.right_buf = snapshot.right_buf;
             self.base_buf = snapshot.base_buf;
             self.recompute_diff();
-            self.has_unsaved_changes = !self.undo_stack.is_empty();
+            self.update_modified();
         }
     }
 
@@ -348,7 +399,7 @@ impl TabState {
             self.right_buf = snapshot.right_buf;
             self.base_buf = snapshot.base_buf;
             self.recompute_diff();
-            self.has_unsaved_changes = true;
+            self.update_modified();
         }
     }
 
@@ -402,7 +453,7 @@ impl TabState {
             self.push_undo();
             self.edit_state = None;
             self.apply_copy(block_idx, true);
-            self.has_unsaved_changes = true;
+            self.update_modified();
         }
     }
 
@@ -420,7 +471,7 @@ impl TabState {
             self.push_undo();
             self.edit_state = None;
             self.apply_copy(block_idx, false);
-            self.has_unsaved_changes = true;
+            self.update_modified();
         }
     }
 
@@ -499,7 +550,7 @@ impl TabState {
         }
 
         self.base_buf = base_lines;
-        self.has_unsaved_changes = true;
+        self.update_modified();
         self.recompute_diff_keep_pos();
     }
 
@@ -520,7 +571,7 @@ impl TabState {
         } else {
             self.right_buf = self.left_buf.clone();
         }
-        self.has_unsaved_changes = true;
+        self.update_modified();
         self.recompute_diff();
     }
 
@@ -531,7 +582,7 @@ impl TabState {
         } else {
             self.left_buf = self.right_buf.clone();
         }
-        self.has_unsaved_changes = true;
+        self.update_modified();
         self.recompute_diff();
     }
 
@@ -679,7 +730,7 @@ impl TabState {
         self.is_dir_compare = false;
         self.load_error = None;
         self.dir_result = None;
-        self.has_unsaved_changes = false;
+        self.mark_all_saved();
         self.h_scroll = 0;
         self.undo_stack.clear();
         self.redo_stack.clear();
@@ -688,6 +739,14 @@ impl TabState {
     }
 
     // === Buffer accessors ===
+
+    fn path(&self, panel: PanelSide) -> &Option<PathBuf> {
+        match panel {
+            PanelSide::Left => &self.left_path,
+            PanelSide::Right => &self.right_path,
+            PanelSide::Base => &self.base_path,
+        }
+    }
 
     fn buf(&self, panel: PanelSide) -> &[String] {
         match panel {
@@ -715,11 +774,13 @@ impl TabState {
         buf.is_empty() || buf.iter().all(|l| l.is_empty())
     }
 
-    /// Joined text representation for file I/O and test assertions.
+    /// Joined text representation for test assertions.
+    #[cfg(test)]
     pub fn left_text(&self) -> String {
         buf_to_text(&self.left_buf)
     }
 
+    #[cfg(test)]
     pub fn right_text(&self) -> String {
         buf_to_text(&self.right_buf)
     }
@@ -887,7 +948,7 @@ impl TabState {
         let dirty = self.edit_state.as_ref().map(|e| e.dirty).unwrap_or(false);
         self.edit_state = None;
         if dirty {
-            self.has_unsaved_changes = true;
+            self.update_modified();
             self.recompute_diff_keep_pos();
         } else {
             self.undo_stack.pop();
@@ -1209,7 +1270,7 @@ impl App {
     }
 
     pub fn any_unsaved(&self) -> bool {
-        self.tabs.iter().any(|t| t.has_unsaved_changes)
+        self.tabs.iter().any(TabState::has_unsaved_changes)
     }
 
     // === Delegation methods for per-tab operations ===
@@ -1365,7 +1426,7 @@ impl App {
         tab.is_dir_compare = true;
         tab.load_error = None;
         tab.dir_result = Some(result);
-        tab.has_unsaved_changes = false;
+        tab.mark_all_saved();
         tab.h_scroll = 0;
         tab.scroll_offset = 0;
         tab.undo_stack.clear();
@@ -1557,7 +1618,7 @@ impl App {
         match fs::write(&path, text) {
             Ok(()) => {
                 self.output_saved = true;
-                self.active_tab_mut().has_unsaved_changes = false;
+                self.active_tab_mut().mark_saved(PanelSide::Base);
                 let name = path
                     .file_name()
                     .map(|n| n.to_string_lossy().to_string())
@@ -1578,13 +1639,59 @@ impl App {
             self.mode = AppMode::Normal;
             return;
         }
-        let left_path = self.active_tab().left_path.clone();
-        let (default_name, start_dir) = Self::save_defaults(&left_path, "untitled_left.txt");
+        if !self.open_next_save_dialog() {
+            self.set_status("No changes to save");
+        }
+    }
+
+    /// 変更のあるペインの保存ダイアログを開く。無ければ通常モードに戻って false
+    fn open_next_save_dialog(&mut self) -> bool {
+        let tab = self.active_tab();
+        let next = [
+            (PanelSide::Left, AppMode::SaveLeft, "untitled_left.txt"),
+            (PanelSide::Base, AppMode::SaveBase, "untitled_middle.txt"),
+            (PanelSide::Right, AppMode::SaveRight, "untitled_right.txt"),
+        ]
+        .into_iter()
+        .find(|(panel, ..)| tab.is_modified(*panel));
+        let Some((panel, mode, fallback)) = next else {
+            self.file_browser = None;
+            self.mode = AppMode::Normal;
+            return false;
+        };
+        let (default_name, start_dir) = Self::save_defaults(tab.path(panel), fallback);
         let mut browser = FileBrowser::new_save(&default_name);
         browser.current_dir = start_dir;
         browser.read_dir();
         self.file_browser = Some(browser);
-        self.mode = AppMode::SaveLeft;
+        self.mode = mode;
+        true
+    }
+
+    /// 保存ダイアログで決めた `path` に書く。失敗したらダイアログに残る
+    pub fn save_pane(&mut self, path: PathBuf) {
+        let panel = match self.mode {
+            AppMode::SaveLeft => PanelSide::Left,
+            AppMode::SaveBase => PanelSide::Base,
+            AppMode::SaveRight => PanelSide::Right,
+            _ => return,
+        };
+        let tab = self.active_tab_mut();
+        if let Err(e) = fs::write(&path, buf_to_text(tab.buf(panel))) {
+            self.set_status(&format!("Save failed: {e}"));
+            return;
+        }
+        match panel {
+            PanelSide::Left => tab.left_path = Some(path),
+            PanelSide::Base => tab.base_path = Some(path),
+            PanelSide::Right => tab.right_path = Some(path),
+        }
+        tab.mark_saved(panel);
+        // 前の失敗の表示を残さない
+        self.status_message = None;
+        if !self.open_next_save_dialog() {
+            self.set_status("Saved");
+        }
     }
 
     /// Determine default filename and starting directory for save dialog.
@@ -1801,7 +1908,7 @@ mod tests {
 
             app.copy_left_to_right();
             assert!(
-                app.active_tab().has_unsaved_changes,
+                app.active_tab().has_unsaved_changes(),
                 "iter {}: must have unsaved changes after copy",
                 iteration
             );
@@ -2563,7 +2670,8 @@ mod tests {
     fn test_any_unsaved() {
         let mut app = App::new();
         assert!(!app.any_unsaved());
-        app.active_tab_mut().has_unsaved_changes = true;
+        app.active_tab_mut().left_buf = str_to_lines("x");
+        app.active_tab_mut().copy_all_left_to_right();
         assert!(app.any_unsaved());
         app.new_tab();
         assert!(app.any_unsaved());

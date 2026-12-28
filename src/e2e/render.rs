@@ -44,6 +44,7 @@ fn two_way_and_its_dialogs() {
 
     tui.key(KeyCode::Char('i'));
     assert_renders(&tui, &["-- EDITING --", "Ln 1, Col 1"]);
+    tui.type_str("z");
     tui.key(KeyCode::Esc);
 
     tui.key(KeyCode::Char('o'));
