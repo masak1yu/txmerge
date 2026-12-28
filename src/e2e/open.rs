@@ -163,3 +163,43 @@ fn refreshing_a_dir_compare_rescans_the_folders() {
     tui.click("Ref");
     assert_shows(&tui, &["a.txt", "added.txt", "Refreshed from disk"]);
 }
+
+#[test]
+fn opening_from_an_unsaved_tab_keeps_the_changes() {
+    // What: 未保存のタブから開くと新しいタブに出て、元のタブの変更は残り、保存できる。
+    for three_way in [false, true] {
+        let dir = Dir::new();
+        let (left, right) = pair(&dir, "a\n", "b\n");
+        let other = dir.file("other.txt", "OO\n");
+        let mut tui = Tui::open(&left, &right);
+        tui.alt(KeyCode::Right);
+        tui.key(KeyCode::Char('o'));
+        tui.key(KeyCode::Char(if three_way { '3' } else { '2' }));
+        for _ in 0..if three_way { 3 } else { 2 } {
+            select(&mut tui, &other);
+        }
+        assert_eq!((tui.app.tabs.len(), tui.app.active_tab), (2, 1));
+        assert!(tui.screen(120, 30).contains("OO"));
+        assert!(tui.quit_asks());
+
+        tui.send(KeyCode::PageUp, KeyModifiers::CONTROL);
+        assert_eq!(tui.save(), [AppMode::SaveRight]);
+        assert_eq!(read(&right), "a\n");
+        assert_eq!(read(&other), "OO\n");
+    }
+}
+
+#[test]
+fn opening_from_a_saved_tab_reuses_it() {
+    // What: 変更が無い、または保存済みなら、同じタブで開く。
+    let dir = Dir::new();
+    let (left, right) = pair(&dir, "a\n", "b\n");
+    let mut tui = Tui::open(&left, &right);
+    tui.alt(KeyCode::Right);
+    tui.save();
+    tui.key(KeyCode::Char('o'));
+    tui.key(KeyCode::Char('2'));
+    select(&mut tui, &left);
+    select(&mut tui, &right);
+    assert_eq!(tui.app.tabs.len(), 1);
+}
