@@ -2,6 +2,7 @@
 
 mod known_bugs;
 mod line_endings;
+mod open;
 mod render;
 mod save;
 mod unreadable;

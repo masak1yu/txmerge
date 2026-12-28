@@ -193,6 +193,8 @@ impl TabState {
         self.right_path = Some(right);
         self.base_path = None;
         self.is_three_way = false;
+        self.is_dir_compare = false;
+        self.dir_result = None;
         self.three_way_result = None;
         self.h_scroll = 0;
         self.undo_stack.clear();
@@ -212,6 +214,8 @@ impl TabState {
         self.base_path = Some(base);
         self.right_path = Some(right);
         self.is_three_way = true;
+        self.is_dir_compare = false;
+        self.dir_result = None;
         self.diff_result = None;
         self.h_scroll = 0;
         self.undo_stack.clear();
@@ -1203,6 +1207,13 @@ impl TabState {
 // App — top-level application state with tab management
 // ============================================================
 
+#[derive(Default)]
+pub struct PendingOpen {
+    pub three_way: bool,
+    pub left: PathBuf,
+    pub base: PathBuf,
+}
+
 pub struct App {
     pub tabs: Vec<TabState>,
     pub active_tab: usize,
@@ -1211,6 +1222,8 @@ pub struct App {
     pub should_quit: bool,
     pub status_message: Option<(String, std::time::Instant)>,
     pub new_file_pending: bool,
+    /// 「開く」で選んでいる途中の内容。そろうまでタブには反映しない
+    pub pending_open: PendingOpen,
     /// Output path for git mergetool mode (`--output`).
     pub output_path: Option<PathBuf>,
     /// True once the user has saved to output_path at least once.
@@ -1232,6 +1245,7 @@ impl App {
             should_quit: false,
             status_message: None,
             new_file_pending: false,
+            pending_open: PendingOpen::default(),
             output_path: None,
             output_saved: false,
             updater: Updater::system(),
@@ -1452,6 +1466,20 @@ impl App {
         tab.scroll_offset = 0;
         tab.undo_stack.clear();
         tab.redo_stack.clear();
+    }
+
+    /// フォルダ比較・git 比較を調べ直す。選択位置は保つ
+    pub fn rescan_dirs(&mut self) {
+        let Some(old) = self.active_tab_mut().dir_result.take() else {
+            return;
+        };
+        match old.git_context {
+            Some(git) => self.open_git_diff(git.repo, git.ref1, git.ref2),
+            None => self.open_dirs(old.left_dir, old.right_dir),
+        }
+        if let Some(new) = &mut self.active_tab_mut().dir_result {
+            new.selected = old.selected.min(new.entries.len().saturating_sub(1));
+        }
     }
 
     pub fn dir_next(&mut self) {
