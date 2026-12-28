@@ -103,14 +103,14 @@ impl TabState {
 
     pub fn title(&self) -> String {
         if self.is_dir_compare {
-            if let Some(ref r) = self.dir_result {
-                if let Some(ref gc) = r.git_context {
-                    return if let Some(ref r2) = gc.ref2 {
-                        format!("{}..{}", gc.ref1, r2)
-                    } else {
-                        format!("{} (wt)", gc.ref1)
-                    };
-                }
+            if let Some(ref r) = self.dir_result
+                && let Some(ref gc) = r.git_context
+            {
+                return if let Some(ref r2) = gc.ref2 {
+                    format!("{}..{}", gc.ref1, r2)
+                } else {
+                    format!("{} (wt)", gc.ref1)
+                };
             }
             return self
                 .left_path
@@ -714,54 +714,54 @@ impl TabState {
         let line_count = self.buf(panel).len();
 
         if self.is_three_way {
-            if let Some(ref result) = self.three_way_result {
-                if let Some(line) = result.lines.get(display_idx) {
-                    let line_no = match panel {
-                        PanelSide::Left => line.left_line_no,
-                        PanelSide::Right => line.right_line_no,
-                        PanelSide::Base => line.base_line_no,
-                    };
-                    if let Some(n) = line_no {
-                        return Some(n as usize - 1);
-                    }
-                    return Some(
-                        self.find_nearest_source_line(
-                            display_idx,
-                            &result
-                                .lines
-                                .iter()
-                                .map(|l| match panel {
-                                    PanelSide::Left => l.left_line_no,
-                                    PanelSide::Right => l.right_line_no,
-                                    PanelSide::Base => l.base_line_no,
-                                })
-                                .collect::<Vec<_>>(),
-                            line_count,
-                        ),
-                    );
-                }
-            }
-        } else if let Some(ref result) = self.diff_result {
-            if let Some(line) = result.lines.get(display_idx) {
+            if let Some(ref result) = self.three_way_result
+                && let Some(line) = result.lines.get(display_idx)
+            {
                 let line_no = match panel {
                     PanelSide::Left => line.left_line_no,
                     PanelSide::Right => line.right_line_no,
-                    PanelSide::Base => return Some(0),
+                    PanelSide::Base => line.base_line_no,
                 };
                 if let Some(n) = line_no {
                     return Some(n as usize - 1);
                 }
-                let line_nos: Vec<Option<u32>> = result
-                    .lines
-                    .iter()
-                    .map(|l| match panel {
-                        PanelSide::Left => l.left_line_no,
-                        PanelSide::Right => l.right_line_no,
-                        PanelSide::Base => None,
-                    })
-                    .collect();
-                return Some(self.find_nearest_source_line(display_idx, &line_nos, line_count));
+                return Some(
+                    self.find_nearest_source_line(
+                        display_idx,
+                        &result
+                            .lines
+                            .iter()
+                            .map(|l| match panel {
+                                PanelSide::Left => l.left_line_no,
+                                PanelSide::Right => l.right_line_no,
+                                PanelSide::Base => l.base_line_no,
+                            })
+                            .collect::<Vec<_>>(),
+                        line_count,
+                    ),
+                );
             }
+        } else if let Some(ref result) = self.diff_result
+            && let Some(line) = result.lines.get(display_idx)
+        {
+            let line_no = match panel {
+                PanelSide::Left => line.left_line_no,
+                PanelSide::Right => line.right_line_no,
+                PanelSide::Base => return Some(0),
+            };
+            if let Some(n) = line_no {
+                return Some(n as usize - 1);
+            }
+            let line_nos: Vec<Option<u32>> = result
+                .lines
+                .iter()
+                .map(|l| match panel {
+                    PanelSide::Left => l.left_line_no,
+                    PanelSide::Right => l.right_line_no,
+                    PanelSide::Base => None,
+                })
+                .collect();
+            return Some(self.find_nearest_source_line(display_idx, &line_nos, line_count));
         }
 
         // No diff result (blank screen) — clamp to source lines
@@ -780,12 +780,12 @@ impl TabState {
                 return ((n as usize).min(line_count)).saturating_sub(1);
             }
         }
-        for i in display_idx..line_nos.len() {
-            if let Some(n) = line_nos[i] {
-                return (n as usize).saturating_sub(1);
-            }
-        }
-        line_count.saturating_sub(1)
+        line_nos
+            .iter()
+            .skip(display_idx)
+            .find_map(|n| *n)
+            .map_or(line_count, |n| n as usize)
+            .saturating_sub(1)
     }
 
     pub fn enter_edit_mode(&mut self, panel: PanelSide, display_line: usize, col: usize) {
@@ -922,15 +922,15 @@ impl TabState {
                     None
                 }
             };
-            if let Some(prev_len) = prev_len {
-                if let Some(ref mut e) = self.edit_state {
-                    e.source_line -= 1;
-                    e.cursor_col = prev_len;
-                    if e.display_line > 0 {
-                        e.display_line -= 1;
-                    }
-                    e.dirty = true;
+            if let Some(prev_len) = prev_len
+                && let Some(ref mut e) = self.edit_state
+            {
+                e.source_line -= 1;
+                e.cursor_col = prev_len;
+                if e.display_line > 0 {
+                    e.display_line -= 1;
                 }
+                e.dirty = true;
             }
         }
     }
@@ -967,10 +967,8 @@ impl TabState {
                     false
                 }
             };
-            if merged {
-                if let Some(ref mut e) = self.edit_state {
-                    e.dirty = true;
-                }
+            if merged && let Some(ref mut e) = self.edit_state {
+                e.dirty = true;
             }
         }
     }
@@ -1000,10 +998,10 @@ impl TabState {
     }
 
     pub fn edit_move_left(&mut self) {
-        if let Some(ref mut e) = self.edit_state {
-            if e.cursor_col > 0 {
-                e.cursor_col -= 1;
-            }
+        if let Some(ref mut e) = self.edit_state
+            && e.cursor_col > 0
+        {
+            e.cursor_col -= 1;
         }
     }
 
@@ -1015,10 +1013,10 @@ impl TabState {
                 .get(source_line)
                 .map(|l| l.chars().count())
                 .unwrap_or(0);
-            if let Some(ref mut e) = self.edit_state {
-                if e.cursor_col < line_len {
-                    e.cursor_col += 1;
-                }
+            if let Some(ref mut e) = self.edit_state
+                && e.cursor_col < line_len
+            {
+                e.cursor_col += 1;
             }
         }
     }
@@ -1028,20 +1026,20 @@ impl TabState {
             .edit_state
             .as_ref()
             .map(|e| (e.panel, e.source_line, e.cursor_col));
-        if let Some((panel, source_line, cursor_col)) = info {
-            if source_line > 0 {
-                let line_len = self
-                    .buf(panel)
-                    .get(source_line - 1)
-                    .map(|l| l.chars().count())
-                    .unwrap_or(0);
-                if let Some(ref mut e) = self.edit_state {
-                    e.source_line -= 1;
-                    if e.display_line > 0 {
-                        e.display_line -= 1;
-                    }
-                    e.cursor_col = cursor_col.min(line_len);
+        if let Some((panel, source_line, cursor_col)) = info
+            && source_line > 0
+        {
+            let line_len = self
+                .buf(panel)
+                .get(source_line - 1)
+                .map(|l| l.chars().count())
+                .unwrap_or(0);
+            if let Some(ref mut e) = self.edit_state {
+                e.source_line -= 1;
+                if e.display_line > 0 {
+                    e.display_line -= 1;
                 }
+                e.cursor_col = cursor_col.min(line_len);
             }
         }
     }
@@ -1332,19 +1330,19 @@ impl App {
 
     pub fn dir_next(&mut self) {
         let tab = self.active_tab_mut();
-        if let Some(ref mut r) = tab.dir_result {
-            if r.selected + 1 < r.entries.len() {
-                r.selected += 1;
-            }
+        if let Some(ref mut r) = tab.dir_result
+            && r.selected + 1 < r.entries.len()
+        {
+            r.selected += 1;
         }
     }
 
     pub fn dir_prev(&mut self) {
         let tab = self.active_tab_mut();
-        if let Some(ref mut r) = tab.dir_result {
-            if r.selected > 0 {
-                r.selected -= 1;
-            }
+        if let Some(ref mut r) = tab.dir_result
+            && r.selected > 0
+        {
+            r.selected -= 1;
         }
     }
 
@@ -1490,10 +1488,10 @@ impl App {
 
     /// Returns the status message if it's still fresh (within 3 seconds)
     pub fn current_status_message(&self) -> Option<&str> {
-        if let Some((ref msg, at)) = self.status_message {
-            if at.elapsed().as_secs() < 3 {
-                return Some(msg.as_str());
-            }
+        if let Some((ref msg, at)) = self.status_message
+            && at.elapsed().as_secs() < 3
+        {
+            return Some(msg.as_str());
         }
         None
     }
@@ -1830,7 +1828,7 @@ mod tests {
         app.edit_insert_char('A');
         app.edit_backspace();
         let lines = app.source_lines(PanelSide::Left);
-        assert!(lines.len() >= 1, "must keep at least one line");
+        assert!(!lines.is_empty(), "must keep at least one line");
         app.exit_edit_mode();
     }
 

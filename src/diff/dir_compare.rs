@@ -84,10 +84,10 @@ fn visit_dir(root: &Path, current: &Path, out: &mut Vec<PathBuf>) -> io::Result<
         let meta = entry.metadata()?;
         if meta.is_dir() {
             visit_dir(root, &path, out)?;
-        } else if meta.is_file() {
-            if let Ok(rel) = path.strip_prefix(root) {
-                out.push(rel.to_path_buf());
-            }
+        } else if meta.is_file()
+            && let Ok(rel) = path.strip_prefix(root)
+        {
+            out.push(rel.to_path_buf());
         }
     }
     Ok(())

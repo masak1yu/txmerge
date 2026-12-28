@@ -27,6 +27,14 @@ pub fn file_browser_list_rect() -> Option<Rect> {
     unsafe { FILE_BROWSER_LIST_RECT }
 }
 
+/// 当たり判定が static なので、描画するテストはすべてこのロックを取る
+#[cfg(test)]
+pub(crate) fn draw_lock() -> std::sync::MutexGuard<'static, ()> {
+    static DRAW: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    // 1 件の失敗を他のテストに広げない
+    DRAW.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 pub fn draw(f: &mut Frame, app: &App) {
     // Reset hit-test rects
     unsafe {

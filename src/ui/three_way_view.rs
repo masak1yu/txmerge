@@ -143,10 +143,11 @@ pub fn draw(f: &mut Frame, app: &App, area: Rect) {
 
         for i in start..end {
             let get_text = |panel: PanelSide, src: &[String]| -> String {
-                if let Some((p, sl, _)) = edit_info {
-                    if p == panel && i == sl {
-                        return edit_live_text.clone().unwrap_or_default();
-                    }
+                if let Some((p, sl, _)) = edit_info
+                    && p == panel
+                    && i == sl
+                {
+                    return edit_live_text.clone().unwrap_or_default();
                 }
                 src.get(i).cloned().unwrap_or_default()
             };
@@ -314,38 +315,38 @@ pub fn draw(f: &mut Frame, app: &App, area: Rect) {
     f.render_widget(Paragraph::new(right_lines).scroll((0, h)), right_inner);
 
     // Render cursor if editing
-    if app.mode == AppMode::Editing {
-        if let Some(ref es) = tab.edit_state {
-            let panel_rect = match es.panel {
-                PanelSide::Left => left_inner,
-                PanelSide::Right => right_inner,
-                PanelSide::Base => base_inner,
+    if app.mode == AppMode::Editing
+        && let Some(ref es) = tab.edit_state
+    {
+        let panel_rect = match es.panel {
+            PanelSide::Left => left_inner,
+            PanelSide::Right => right_inner,
+            PanelSide::Base => base_inner,
+        };
+        let edit_display_idx = result.lines.iter().position(|dl| {
+            let ln = match es.panel {
+                PanelSide::Left => dl.left_line_no,
+                PanelSide::Right => dl.right_line_no,
+                PanelSide::Base => dl.base_line_no,
             };
-            let edit_display_idx = result.lines.iter().position(|dl| {
-                let ln = match es.panel {
-                    PanelSide::Left => dl.left_line_no,
-                    PanelSide::Right => dl.right_line_no,
-                    PanelSide::Base => dl.base_line_no,
-                };
-                ln.map(|n| n as usize - 1) == Some(es.source_line)
-            });
-            let row_on_screen = edit_display_idx
-                .unwrap_or(es.source_line)
-                .saturating_sub(tab.scroll_offset);
-            if (row_on_screen as u16) < panel_rect.height {
-                let display_col = if let Some(live) = tab.edit_current_line_text() {
-                    use unicode_width::UnicodeWidthStr;
-                    let prefix: String = live.chars().take(es.cursor_col).collect();
-                    prefix.width()
-                } else {
-                    es.cursor_col
-                };
-                let content_x = LINE_NO_WIDTH as u16 + display_col as u16;
-                if content_x >= h {
-                    let x = panel_rect.x + content_x - h;
-                    let y = panel_rect.y + row_on_screen as u16;
-                    f.set_cursor_position((x.min(panel_rect.x + panel_rect.width - 1), y));
-                }
+            ln.map(|n| n as usize - 1) == Some(es.source_line)
+        });
+        let row_on_screen = edit_display_idx
+            .unwrap_or(es.source_line)
+            .saturating_sub(tab.scroll_offset);
+        if (row_on_screen as u16) < panel_rect.height {
+            let display_col = if let Some(live) = tab.edit_current_line_text() {
+                use unicode_width::UnicodeWidthStr;
+                let prefix: String = live.chars().take(es.cursor_col).collect();
+                prefix.width()
+            } else {
+                es.cursor_col
+            };
+            let content_x = LINE_NO_WIDTH as u16 + display_col as u16;
+            if content_x >= h {
+                let x = panel_rect.x + content_x - h;
+                let y = panel_rect.y + row_on_screen as u16;
+                f.set_cursor_position((x.min(panel_rect.x + panel_rect.width - 1), y));
             }
         }
     }
