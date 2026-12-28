@@ -1,0 +1,166 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  # 公開せずに、ビルドと梱包だけを確かめる
+  pull_request:
+    paths:
+      - '.github/workflows/release.yml'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'about.toml'
+      - 'about.hbs'
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTUP_TOOLCHAIN: '1.94.0'
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check that the tag matches Cargo.toml
+        id: version
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match Cargo.toml version $version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  licenses:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Generate third-party licenses
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+          cargo install --locked cargo-about@0.9.3 --features cli
+          cargo about generate --locked --fail about.hbs -o THIRD-PARTY-LICENSES.txt
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: licenses
+          path: THIRD-PARTY-LICENSES.txt
+          if-no-files-found: error
+
+  build:
+    needs: version
+    strategy:
+      matrix:
+        include:
+          # gnu ではなく musl: 古い glibc の環境でも動かすため
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-musl
+            bin: txmerge
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            bin: txmerge
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            bin: txmerge.exe
+            # VC++ ランタイムがない環境でも動かすため
+            rustflags: -C target-feature=+crt-static
+    runs-on: ${{ matrix.os }}
+    env:
+      TARGET: ${{ matrix.target }}
+      BIN: ${{ matrix.bin }}
+      RUSTFLAGS: ${{ matrix.rustflags }}
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target "$TARGET"
+
+      - name: Test
+        run: cargo test --locked --release --target "$TARGET"
+
+      - name: Build
+        run: cargo build --locked --release --target "$TARGET"
+
+      - name: Check that the binary starts
+        run: |
+          actual=$("target/$TARGET/release/$BIN" --version | tr -d '\r')
+          echo "$actual"
+          [[ "$actual" == "txmerge $VERSION" ]]
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bin-${{ matrix.target }}
+          path: target/${{ matrix.target }}/release/${{ matrix.bin }}
+          if-no-files-found: error
+
+  package:
+    needs: [licenses, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+
+      - name: Package
+        run: |
+          mkdir dist
+          pack() {
+            local target=$1 bin=$2 archive=$3 dir
+            dir=$(mktemp -d)
+            install -m 755 "artifacts/bin-$target/$bin" "$dir/$bin"
+            install -m 644 LICENSE README.md artifacts/licenses/THIRD-PARTY-LICENSES.txt "$dir/"
+            case $archive in
+              *.zip) (cd "$dir" && zip -q "$GITHUB_WORKSPACE/dist/$archive" -- *) ;;
+              *) tar -C "$dir" --owner=0 --group=0 -czf "dist/$archive" "$bin" LICENSE README.md THIRD-PARTY-LICENSES.txt ;;
+            esac
+          }
+          pack x86_64-unknown-linux-musl txmerge txmerge-linux-x86_64.tar.gz
+          pack aarch64-apple-darwin txmerge txmerge-macos-aarch64.tar.gz
+          pack x86_64-pc-windows-msvc txmerge.exe txmerge-windows-x86_64.zip
+          ls -l dist
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+
+      - name: Publish
+        run: |
+          # タグと同時にリリースを手で作っていた場合は、添付だけ行う
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --generate-notes
+          fi

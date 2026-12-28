@@ -23,6 +23,28 @@ A TUI diff and merge tool written in Rust. Inspired by WinMerge/WinXMerge, provi
 
 ## Installation
 
+### Prebuilt binaries
+
+Available from v0.8.0 on the [releases page](https://github.com/masak1yu/txmerge/releases/latest).
+
+```bash
+mkdir -p ~/.local/bin
+
+# Linux (x86_64)
+curl -fsSL https://github.com/masak1yu/txmerge/releases/latest/download/txmerge-linux-x86_64.tar.gz | tar xz -C ~/.local/bin txmerge
+
+# macOS (Apple silicon)
+curl -fsSL https://github.com/masak1yu/txmerge/releases/latest/download/txmerge-macos-aarch64.tar.gz | tar xz -C ~/.local/bin txmerge
+```
+
+Make sure `~/.local/bin` is in your `PATH`.
+
+On Windows (x86_64), download `txmerge-windows-x86_64.zip` and put `txmerge.exe` in a directory in your `PATH`.
+
+The binaries are not signed with a developer certificate. If you download the macOS archive with a browser, macOS may block it; use the `curl` command above instead.
+
+### From source
+
 ```bash
 cargo install --path .
 ```
@@ -210,4 +232,4 @@ Press `AllSel` (turns green) to enter select-all mode, then press `LtR` or `RtL`
 
 ## License
 
-MIT
+[MIT](LICENSE)
