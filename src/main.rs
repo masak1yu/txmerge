@@ -5,6 +5,7 @@ mod diff;
 mod e2e;
 mod events;
 mod file_browser;
+mod line_endings;
 mod models;
 mod self_update;
 mod ui;

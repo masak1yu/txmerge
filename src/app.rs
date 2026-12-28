@@ -6,6 +6,7 @@ use crate::diff::engine::{DiffOptions, compute_diff};
 use crate::diff::git_diff::{extract_git_file, scan_git_diff};
 use crate::diff::three_way::compute_three_way_diff;
 use crate::file_browser::FileBrowser;
+use crate::line_endings::Text;
 use crate::models::diff_line::{
     DiffResult, DirCompareResult, LineStatus, ThreeWayResult, ThreeWayStatus,
 };
@@ -42,7 +43,14 @@ pub struct EditState {
     pub dirty: bool,
 }
 
-#[derive(Clone, Default)]
+#[derive(Default)]
+struct SavedPanes {
+    left: Text,
+    right: Text,
+    base: Text,
+}
+
+#[derive(Clone)]
 struct TextSnapshot {
     left_buf: Vec<String>,
     right_buf: Vec<String>,
@@ -78,7 +86,7 @@ pub struct TabState {
     pub h_scroll: usize,
     pub edit_state: Option<EditState>,
     /// 最後に読み込み・保存した内容
-    saved: TextSnapshot,
+    saved: SavedPanes,
     /// `saved` と違うペイン
     modified: Modified,
     pub select_all: bool,
@@ -107,7 +115,7 @@ impl TabState {
             scroll_offset: 0,
             h_scroll: 0,
             edit_state: None,
-            saved: TextSnapshot::default(),
+            saved: SavedPanes::default(),
             modified: Modified::default(),
             select_all: false,
             load_error: None,
@@ -146,16 +154,13 @@ impl TabState {
         self.left_path = Some(left);
         self.right_path = Some(right);
         self.base_path = None;
-        self.left_buf.clear();
-        self.right_buf.clear();
-        self.base_buf.clear();
+        self.set_panes(SavedPanes::default());
         self.diff_result = None;
         self.three_way_result = None;
         self.is_three_way = false;
         self.is_dir_compare = true;
         self.load_error = None;
         self.dir_result = Some(result);
-        self.mark_all_saved();
         self.h_scroll = 0;
         self.scroll_offset = 0;
         self.undo_stack.clear();
@@ -163,30 +168,32 @@ impl TabState {
     }
 
     /// 読めなければ `load_error` に残して空を返す
-    fn load(&mut self, path: &Path) -> Vec<String> {
+    fn load(&mut self, path: &Path) -> Text {
         match read_text(path) {
-            Ok(text) => str_to_lines(&text),
+            Ok(text) => Text::parse(&text),
             Err(reason) => {
                 let name = path.file_name().unwrap_or(path.as_os_str());
                 // 最初の 1 件だけ残す: ステータスバーは 1 行しかない
                 self.load_error
                     .get_or_insert(format!("Cannot read {}: {reason}", name.to_string_lossy()));
-                str_to_lines("")
+                Text::default()
             }
         }
     }
 
     pub fn open_files(&mut self, left: PathBuf, right: PathBuf) {
         self.load_error = None;
-        self.left_buf = self.load(&left);
-        self.right_buf = self.load(&right);
+        let panes = SavedPanes {
+            left: self.load(&left),
+            right: self.load(&right),
+            base: Text::default(),
+        };
+        self.set_panes(panes);
         self.left_path = Some(left);
         self.right_path = Some(right);
         self.base_path = None;
-        self.base_buf = vec![String::new()];
         self.is_three_way = false;
         self.three_way_result = None;
-        self.mark_all_saved();
         self.h_scroll = 0;
         self.undo_stack.clear();
         self.redo_stack.clear();
@@ -195,15 +202,17 @@ impl TabState {
 
     pub fn open_files_3way(&mut self, left: PathBuf, base: PathBuf, right: PathBuf) {
         self.load_error = None;
-        self.left_buf = self.load(&left);
-        self.base_buf = self.load(&base);
-        self.right_buf = self.load(&right);
+        let panes = SavedPanes {
+            left: self.load(&left),
+            base: self.load(&base),
+            right: self.load(&right),
+        };
+        self.set_panes(panes);
         self.left_path = Some(left);
         self.base_path = Some(base);
         self.right_path = Some(right);
         self.is_three_way = true;
         self.diff_result = None;
-        self.mark_all_saved();
         self.h_scroll = 0;
         self.undo_stack.clear();
         self.redo_stack.clear();
@@ -335,27 +344,45 @@ impl TabState {
 
     // 描画のたびに比べない: 大きなファイルでは全行の比較が重い
     fn update_modified(&mut self) {
-        // 空のファイルは [] と [""] の両方で表される
-        let differs = |a: &[String], b: &[String]| a != b && buf_to_text(a) != buf_to_text(b);
         self.modified = Modified {
-            left: differs(&self.left_buf, &self.saved.left_buf),
-            right: differs(&self.right_buf, &self.saved.right_buf),
-            base: differs(&self.base_buf, &self.saved.base_buf),
+            left: self.left_buf != self.saved.left.lines,
+            right: self.right_buf != self.saved.right.lines,
+            base: self.base_buf != self.saved.base.lines,
         };
     }
 
-    fn mark_all_saved(&mut self) {
-        for panel in [PanelSide::Left, PanelSide::Base, PanelSide::Right] {
-            self.mark_saved(panel);
-        }
+    /// 読み込んだ内容に置き換える
+    fn set_panes(&mut self, panes: SavedPanes) {
+        self.left_buf = panes.left.lines.clone();
+        self.right_buf = panes.right.lines.clone();
+        self.base_buf = panes.base.lines.clone();
+        self.saved = panes;
+        self.update_modified();
     }
 
-    pub fn mark_saved(&mut self, panel: PanelSide) {
-        let buf = self.buf(panel).to_vec();
+    /// ファイルに書く内容。改行は読み込んだときのものに戻す
+    fn text_to_save(&self, panel: PanelSide) -> String {
+        let SavedPanes { left, right, base } = &self.saved;
+        let (saved, others) = match panel {
+            PanelSide::Left => (left, [right, base]),
+            PanelSide::Right => (right, [left, base]),
+            PanelSide::Base => (base, [left, right]),
+        };
+        saved.restore(self.buf(panel), &others)
+    }
+
+    /// `text` は `text_to_save` で書いた内容
+    fn mark_saved(&mut self, panel: PanelSide, text: &str) {
+        let text = Text::parse(text);
+        // 末尾改行の無いファイルの最後に空行を足すと、書いた内容では行ではなく末尾改行になる
+        if self.buf(panel) != text.lines {
+            *self.buf_mut(panel) = text.lines.clone();
+            self.recompute_diff_keep_pos();
+        }
         match panel {
-            PanelSide::Left => self.saved.left_buf = buf,
-            PanelSide::Right => self.saved.right_buf = buf,
-            PanelSide::Base => self.saved.base_buf = buf,
+            PanelSide::Left => self.saved.left = text,
+            PanelSide::Right => self.saved.right = text,
+            PanelSide::Base => self.saved.base = text,
         }
         self.update_modified();
     }
@@ -720,9 +747,7 @@ impl TabState {
     // === New File ===
 
     pub fn new_blank(&mut self, is_three_way: bool) {
-        self.left_buf = Vec::new();
-        self.right_buf = Vec::new();
-        self.base_buf = Vec::new();
+        self.set_panes(SavedPanes::default());
         self.left_path = None;
         self.right_path = None;
         self.base_path = None;
@@ -730,7 +755,6 @@ impl TabState {
         self.is_dir_compare = false;
         self.load_error = None;
         self.dir_result = None;
-        self.mark_all_saved();
         self.h_scroll = 0;
         self.undo_stack.clear();
         self.redo_stack.clear();
@@ -1417,16 +1441,13 @@ impl App {
         tab.left_path = Some(repo.clone());
         tab.right_path = Some(repo);
         tab.base_path = None;
-        tab.left_buf.clear();
-        tab.right_buf.clear();
-        tab.base_buf.clear();
+        tab.set_panes(SavedPanes::default());
         tab.diff_result = None;
         tab.three_way_result = None;
         tab.is_three_way = false;
         tab.is_dir_compare = true;
         tab.load_error = None;
         tab.dir_result = Some(result);
-        tab.mark_all_saved();
         tab.h_scroll = 0;
         tab.scroll_offset = 0;
         tab.undo_stack.clear();
@@ -1614,11 +1635,11 @@ impl App {
             Some(p) => p.clone(),
             None => return false,
         };
-        let text = buf_to_text(&self.active_tab().base_buf);
-        match fs::write(&path, text) {
+        let text = self.active_tab().text_to_save(PanelSide::Base);
+        match fs::write(&path, &text) {
             Ok(()) => {
                 self.output_saved = true;
-                self.active_tab_mut().mark_saved(PanelSide::Base);
+                self.active_tab_mut().mark_saved(PanelSide::Base, &text);
                 let name = path
                     .file_name()
                     .map(|n| n.to_string_lossy().to_string())
@@ -1677,7 +1698,8 @@ impl App {
             _ => return,
         };
         let tab = self.active_tab_mut();
-        if let Err(e) = fs::write(&path, buf_to_text(tab.buf(panel))) {
+        let text = tab.text_to_save(panel);
+        if let Err(e) = fs::write(&path, &text) {
             self.set_status(&format!("Save failed: {e}"));
             return;
         }
@@ -1686,7 +1708,7 @@ impl App {
             PanelSide::Base => tab.base_path = Some(path),
             PanelSide::Right => tab.right_path = Some(path),
         }
-        tab.mark_saved(panel);
+        tab.mark_saved(panel, &text);
         // 前の失敗の表示を残さない
         self.status_message = None;
         if !self.open_next_save_dialog() {
@@ -1733,29 +1755,15 @@ fn read_text(path: &Path) -> Result<String, String> {
     String::from_utf8(bytes).map_err(|_| "not UTF-8 text".to_string())
 }
 
-/// Convert a string (e.g. from file I/O) to a per-pane line buffer.
-pub fn str_to_lines(text: &str) -> Vec<String> {
-    if text.is_empty() {
-        vec![String::new()]
-    } else {
-        let lines: Vec<String> = text.lines().map(String::from).collect();
-        if lines.is_empty() {
-            vec![String::new()]
-        } else {
-            lines
-        }
-    }
+/// Reconstruct a string from a line buffer (test assertions only).
+#[cfg(test)]
+pub fn buf_to_text(buf: &[String]) -> String {
+    buf.iter().flat_map(|line| [line.as_str(), "\n"]).collect()
 }
 
-/// Reconstruct a file-I/O string from a line buffer.
-pub fn buf_to_text(buf: &[String]) -> String {
-    if buf.is_empty() || (buf.len() == 1 && buf[0].is_empty()) {
-        String::new()
-    } else {
-        let mut s = buf.join("\n");
-        s.push('\n');
-        s
-    }
+#[cfg(test)]
+pub fn str_to_lines(text: &str) -> Vec<String> {
+    Text::parse(text).lines
 }
 
 /// Convert char index to byte index in a string
