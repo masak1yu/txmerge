@@ -22,12 +22,8 @@ fn assert_renders(tui: &Tui, expected: &[&str]) {
     for text in expected {
         assert!(screen.contains(text), "{text:?} が無い\n{screen}");
     }
-    // ファイルダイアログは高さ 3 以下で panic する（known_bugs.rs）
-    let file_dialog = tui.app.file_browser.is_some();
     for (width, height) in TINY {
-        if !file_dialog || height >= 4 {
-            tui.screen(width, height);
-        }
+        tui.screen(width, height);
     }
 }
 
@@ -109,4 +105,30 @@ fn dir_compare() {
             "Changed:1 LeftOnly:1 RightOnly:1",
         ],
     );
+}
+
+#[test]
+fn file_dialogs_fit_a_short_terminal() {
+    // What: 開く・保存ダイアログはどの大きさでも panic せず、低い端末でも保存するファイル名が見える。
+    let dir = Dir::new();
+    let (left, right) = pair(&dir, "a\n", "b\n");
+    let mut tui = Tui::open(&left, &right);
+    let sweep = |tui: &Tui| {
+        for height in 1..=30 {
+            for width in [1, 3, 5, 6, 7, 8, 9, 12, 40, 80] {
+                tui.screen(width, height);
+            }
+        }
+    };
+    tui.alt(KeyCode::Right);
+    tui.ctrl('s');
+    sweep(&tui);
+    for height in 7..=30 {
+        let screen = tui.screen(80, height);
+        assert!(screen.contains("File: right.txt"), "{height}\n{screen}");
+    }
+    tui.key(KeyCode::Esc);
+    tui.key(KeyCode::Char('o'));
+    tui.key(KeyCode::Char('2'));
+    sweep(&tui);
 }

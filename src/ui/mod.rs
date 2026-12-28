@@ -11,6 +11,7 @@ use ratatui::layout::{Constraint, Direction, Flex, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Clear, Paragraph};
+use unicode_width::UnicodeWidthStr;
 
 use crate::app::{App, AppMode};
 
@@ -115,7 +116,7 @@ pub fn draw(f: &mut Frame, app: &App) {
 fn draw_close_button(f: &mut Frame, popup_area: Rect) {
     // Place [x] at top-right corner, overlapping the border
     let x_btn_width = 3u16; // "[x]"
-    if popup_area.width < x_btn_width + 2 {
+    if popup_area.width < x_btn_width + 2 || popup_area.height == 0 {
         return;
     }
     let btn_rect = Rect {
@@ -164,7 +165,9 @@ fn center_popup(area: Rect, width: u16, height: u16) -> Rect {
 
 fn draw_file_browser_dialog(f: &mut Frame, app: &App, area: Rect) {
     let popup_width = 70.min(area.width.saturating_sub(4));
-    let popup_height = 22.min(area.height.saturating_sub(4));
+    // 低い端末では余白を取らず、ファイル名の行を優先する
+    let margin = if area.height < 12 { 0 } else { 4 };
+    let popup_height = 22.min(area.height - margin);
     let popup_area = center_popup(area, popup_width, popup_height);
 
     let title = match app.mode {
@@ -192,43 +195,39 @@ fn draw_file_browser_dialog(f: &mut Frame, app: &App, area: Rect) {
         None => return,
     };
 
-    // Line 0: current directory path
+    // 足りない行は高さ 0 にする: 位置を計算して描くと、低い端末で画面の外に出て panic する
+    let is_save = browser.is_save_mode();
+    let show = |needed: u16| Constraint::Length(u16::from(inner.height >= needed));
+    let rows = Layout::default()
+        .direction(Direction::Vertical)
+        .constraints(if is_save {
+            // dir, separator, list, filename, hint
+            [show(3), show(4), Constraint::Min(0), show(1), show(2)]
+        } else {
+            [
+                show(2),
+                show(4),
+                Constraint::Min(0),
+                Constraint::Length(0),
+                show(4),
+            ]
+        })
+        .split(inner);
+    let (dir_rect, sep_rect, list_rect, fname_rect, hint_rect) =
+        (rows[0], rows[1], rows[2], rows[3], rows[4]);
+
+    // Current directory path
     let dir_display = browser.current_dir.to_string_lossy().to_string();
     let dir_line = Paragraph::new(dir_display).style(Style::default().fg(Color::Yellow));
-    let dir_rect = Rect {
-        x: inner.x,
-        y: inner.y,
-        width: inner.width,
-        height: 1,
-    };
     f.render_widget(dir_line, dir_rect);
 
-    // Separator
-    let sep_rect = Rect {
-        x: inner.x,
-        y: inner.y + 1,
-        width: inner.width,
-        height: 1,
-    };
     let sep = Paragraph::new("\u{2500}".repeat(inner.width as usize))
         .style(Style::default().fg(Color::Rgb(80, 80, 80)));
     f.render_widget(sep, sep_rect);
 
-    // File list area
-    let list_y = inner.y + 2;
-    // Reserve rows for footer: save mode needs 2 (filename + hint), open needs 1 (hint)
-    let is_save = browser.is_save_mode();
-    let footer_rows: u16 = if is_save { 2 } else { 1 };
-    let list_height = inner.height.saturating_sub(2 + footer_rows) as usize;
-
     // Store list rect for mouse hit testing
     unsafe {
-        FILE_BROWSER_LIST_RECT = Some(Rect {
-            x: inner.x,
-            y: list_y,
-            width: inner.width,
-            height: list_height as u16,
-        });
+        FILE_BROWSER_LIST_RECT = Some(list_rect);
     }
 
     let normal_style = Style::default().fg(Color::White);
@@ -246,7 +245,7 @@ fn draw_file_browser_dialog(f: &mut Frame, app: &App, area: Rect) {
         .entries
         .iter()
         .skip(browser.scroll_offset)
-        .take(list_height)
+        .take(list_rect.height as usize)
         .enumerate()
     {
         let abs_idx = browser.scroll_offset + i;
@@ -267,10 +266,9 @@ fn draw_file_browser_dialog(f: &mut Frame, app: &App, area: Rect) {
         let display = format!("{}{}", prefix, entry.name);
         let line = Paragraph::new(display).style(style);
         let line_rect = Rect {
-            x: inner.x,
-            y: list_y + i as u16,
-            width: inner.width,
+            y: list_rect.y + i as u16,
             height: 1,
+            ..list_rect
         };
         f.render_widget(line, line_rect);
     }
@@ -279,27 +277,22 @@ fn draw_file_browser_dialog(f: &mut Frame, app: &App, area: Rect) {
     if is_save {
         // Filename input line
         if let Some(ref filename) = browser.filename_input {
-            let fname_y = inner.y + inner.height - 2;
             let label = "File: ";
             let fname_line = Paragraph::new(Line::from(vec![
                 Span::styled(label, Style::default().fg(Color::Green)),
                 Span::styled(filename.as_str(), Style::default().fg(Color::White)),
             ]));
-            let fname_rect = Rect {
-                x: inner.x,
-                y: fname_y,
-                width: inner.width,
-                height: 1,
-            };
             f.render_widget(fname_line, fname_rect);
 
             // Set cursor at end of filename input
-            let cursor_x = inner.x + label.len() as u16 + filename.len() as u16;
-            f.set_cursor_position((cursor_x.min(inner.x + inner.width - 1), fname_y));
+            if !fname_rect.is_empty() {
+                let end = fname_rect.x as usize + label.len() + filename.width();
+                let max = fname_rect.right() - 1;
+                f.set_cursor_position((end.min(max as usize) as u16, fname_rect.y));
+            }
         }
 
         // Hint line
-        let hint_y = inner.y + inner.height - 1;
         let hint = Paragraph::new(Line::from(vec![
             Span::styled("Enter", Style::default().fg(Color::Green)),
             Span::styled(":save  ", Style::default().fg(Color::DarkGray)),
@@ -308,15 +301,8 @@ fn draw_file_browser_dialog(f: &mut Frame, app: &App, area: Rect) {
             Span::styled("Esc", Style::default().fg(Color::Green)),
             Span::styled(":cancel", Style::default().fg(Color::DarkGray)),
         ]));
-        let hint_rect = Rect {
-            x: inner.x,
-            y: hint_y,
-            width: inner.width,
-            height: 1,
-        };
         f.render_widget(hint, hint_rect);
-    } else if inner.height > 3 {
-        let hint_y = inner.y + inner.height - 1;
+    } else {
         let hint = Paragraph::new(Line::from(vec![
             Span::styled("Enter", Style::default().fg(Color::Green)),
             Span::styled(":select  ", Style::default().fg(Color::DarkGray)),
@@ -325,12 +311,6 @@ fn draw_file_browser_dialog(f: &mut Frame, app: &App, area: Rect) {
             Span::styled("Esc", Style::default().fg(Color::Green)),
             Span::styled(":cancel", Style::default().fg(Color::DarkGray)),
         ]));
-        let hint_rect = Rect {
-            x: inner.x,
-            y: hint_y,
-            width: inner.width,
-            height: 1,
-        };
         f.render_widget(hint, hint_rect);
     }
 }
