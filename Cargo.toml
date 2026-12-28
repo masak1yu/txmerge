@@ -1,8 +1,10 @@
 [package]
 name = "txmerge"
-version = "0.7.0"
+version = "0.8.0"
 edition = "2024"
 description = "TUI diff and merge tool"
+license = "MIT"
+repository = "https://github.com/masak1yu/txmerge"
 
 [dependencies]
 ratatui = "0.29"
