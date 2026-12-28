@@ -42,7 +42,7 @@ src/
 
 ```bash
 cargo build                                    # Build
-cargo test                                     # Run tests (140 tests)
+cargo test                                     # Run tests (148 tests)
 cargo test -- --ignored                        # Also download the published release
 cargo run -- --update                          # Self-update (refused for cargo builds)
 cargo run -- <left> <right>                    # 2-way diff (files or dirs)

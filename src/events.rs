@@ -3,7 +3,7 @@ use crossterm::event::{
 };
 use std::time::Duration;
 
-use crate::app::{App, AppMode, PanelSide, TabState};
+use crate::app::{App, AppMode, PanelSide, PendingOpen, TabState};
 use crate::file_browser::FileBrowser;
 use crate::ui::{self, menu_bar, tab_bar};
 use crate::update_session::UpdateState;
@@ -108,6 +108,7 @@ fn handle_mouse_click(app: &mut App, x: u16, y: u16) {
     {
         app.mode = AppMode::Normal;
         app.file_browser = None;
+        app.new_file_pending = false;
         return;
     }
 
@@ -151,6 +152,11 @@ fn handle_mouse_click(app: &mut App, x: u16, y: u16) {
                 }
             }
         }
+        return;
+    }
+
+    // 後ろのタブには通さない: 保存中に切り替わると、別のタブの内容を書いてしまう
+    if !matches!(app.mode, AppMode::Normal | AppMode::Editing) {
         return;
     }
 
@@ -490,6 +496,12 @@ fn do_save(app: &mut App) {
 }
 
 fn refresh_files(app: &mut App) {
+    if app.active_tab().is_dir_compare {
+        app.rescan_dirs();
+        app.set_status("Refreshed from disk");
+        return;
+    }
+
     // If in editing mode, commit current edit state first
     let was_editing = app.mode == AppMode::Editing;
     if was_editing {
@@ -571,9 +583,7 @@ fn handle_choose_mode(app: &mut App, key: KeyEvent) {
                 app.new_blank(false);
                 app.mode = AppMode::Normal;
             } else {
-                app.active_tab_mut().is_three_way = false;
-                app.mode = AppMode::OpenLeft;
-                app.file_browser = Some(FileBrowser::new());
+                start_open(app, false);
             }
         }
         KeyCode::Char('3') => {
@@ -583,9 +593,7 @@ fn handle_choose_mode(app: &mut App, key: KeyEvent) {
                 app.new_blank(true);
                 app.mode = AppMode::Normal;
             } else {
-                app.active_tab_mut().is_three_way = true;
-                app.mode = AppMode::OpenLeft;
-                app.file_browser = Some(FileBrowser::new());
+                start_open(app, true);
             }
         }
         KeyCode::Char('q') | KeyCode::Esc => {
@@ -596,34 +604,40 @@ fn handle_choose_mode(app: &mut App, key: KeyEvent) {
     }
 }
 
+fn start_open(app: &mut App, three_way: bool) {
+    app.pending_open = PendingOpen {
+        three_way,
+        ..PendingOpen::default()
+    };
+    app.mode = AppMode::OpenLeft;
+    app.file_browser = Some(FileBrowser::new());
+}
+
 /// Handle file selection from the browser (shared by keyboard Enter and mouse click)
 fn file_browser_select(app: &mut App, path: std::path::PathBuf) {
     match app.mode {
         AppMode::OpenLeft => {
-            app.active_tab_mut().left_path = Some(path);
+            app.pending_open.left = path;
             app.file_browser = Some(FileBrowser::new());
-            if app.active_tab().is_three_way {
-                app.mode = AppMode::OpenBase;
+            app.mode = if app.pending_open.three_way {
+                AppMode::OpenBase
             } else {
-                app.mode = AppMode::OpenRight;
-            }
+                AppMode::OpenRight
+            };
         }
         AppMode::OpenBase => {
-            app.active_tab_mut().base_path = Some(path);
+            app.pending_open.base = path;
             app.file_browser = Some(FileBrowser::new());
             app.mode = AppMode::OpenRight;
         }
         AppMode::OpenRight => {
-            let right = path;
             app.file_browser = None;
             app.mode = AppMode::Normal;
-            if app.active_tab().is_three_way {
-                let left = app.active_tab().left_path.clone().unwrap();
-                let base = app.active_tab().base_path.clone().unwrap();
-                app.open_files_3way(left, base, right);
+            let open = std::mem::take(&mut app.pending_open);
+            if open.three_way {
+                app.open_files_3way(open.left, open.base, path);
             } else {
-                let left = app.active_tab().left_path.clone().unwrap();
-                app.open_files(left, right);
+                app.open_files(open.left, path);
             }
         }
         _ => {}
