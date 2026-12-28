@@ -1,74 +1,9 @@
 //! 未修正の不具合。正しい期待値を書いて ignore し、直した PR で ignore を外す。
 //! 確認: `cargo test known_bugs -- --ignored`（絞らないと GitHub に接続するテストも動く）
 
-use std::fs;
-
 use crossterm::event::{KeyCode, KeyModifiers};
 
 use super::{Dir, Tui, pair, read, three};
-
-/// 左の先頭に 1 文字足して保存すると、他のバイトは変わらない
-fn assert_round_trip(content: &[u8]) {
-    let dir = Dir::new();
-    let left = dir.file("left.txt", content);
-    let right = dir.file("right.txt", content);
-    let mut tui = Tui::open(&left, &right);
-    tui.key(KeyCode::Char('i'));
-    tui.type_str("z");
-    tui.save();
-    assert_eq!(fs::read(&left).unwrap(), [b"z", content].concat());
-}
-
-#[test]
-#[ignore = "known bug: #9"]
-fn crlf_is_kept() {
-    // What: CRLF のまま保存される。
-    assert_round_trip(b"a\r\nb\r\n");
-}
-
-#[test]
-#[ignore = "known bug: #9"]
-fn mixed_line_endings_are_kept() {
-    // What: 混在する改行が行ごとに保たれる。
-    assert_round_trip(b"a\r\nb\n");
-}
-
-#[test]
-#[ignore = "known bug: #9"]
-fn cr_only_is_kept() {
-    // What: CR のみの改行が保たれる。
-    assert_round_trip(b"a\rb\r");
-}
-
-#[test]
-#[ignore = "known bug: #9"]
-fn missing_final_newline_is_kept() {
-    // What: 末尾改行の無いファイルに改行を足さない。
-    assert_round_trip(b"a\nb");
-}
-
-#[test]
-#[ignore = "known bug: #9"]
-fn newline_only_file_is_kept() {
-    // What: 改行 1 つだけのファイルが空にならない。
-    let dir = Dir::new();
-    let (left, right) = pair(&dir, "\n", "b\n");
-    let mut tui = Tui::open(&left, &right);
-    tui.alt(KeyCode::Right);
-    tui.save();
-    assert_eq!(read(&right), "\n");
-}
-
-#[test]
-#[ignore = "known bug: #9"]
-fn output_keeps_crlf() {
-    // What: --output への保存でも CRLF が保たれる。
-    let dir = Dir::new();
-    let [left, base, right] = three(&dir, "a\r\n", "a\r\n", "a\r\n");
-    let output = dir.path("merged.txt");
-    Tui::open_3way(&left, &base, &right, Some(output.clone())).ctrl('s');
-    assert_eq!(read(&output), "a\r\n");
-}
 
 const LEFT: &str = "1\nx\n2\ny\n3\n";
 const RIGHT: &str = "a\nx\nb\ny\nc\n";

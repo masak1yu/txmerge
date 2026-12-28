@@ -1,6 +1,7 @@
 //! キー入力・マウス操作から、保存されるファイル・画面までを通すテスト
 
 mod known_bugs;
+mod line_endings;
 mod render;
 mod save;
 mod unreadable;

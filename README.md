@@ -86,6 +86,10 @@ txmerge --git --repo /path/to/repo HEAD main
 txmerge
 ```
 
+### Line endings
+
+Line endings (LF, CRLF, CR or mixed) and the presence of a final newline are kept when saving. New and copied lines use the most common line ending of the file they are added to.
+
 ### Files that cannot be read
 
 txmerge reads UTF-8 text. If a file is binary, uses another encoding or cannot be read, the tab is read-only: the reason is shown in the status bar, and editing, copying and saving are disabled so that the file is not overwritten. A path that does not exist opens as an empty file.
