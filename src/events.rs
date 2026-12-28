@@ -634,6 +634,10 @@ fn file_browser_select(app: &mut App, path: std::path::PathBuf) {
             app.file_browser = None;
             app.mode = AppMode::Normal;
             let open = std::mem::take(&mut app.pending_open);
+            // 同じタブで開くと、変更も Undo の履歴も失われる
+            if app.active_tab().has_unsaved_changes() {
+                app.new_tab();
+            }
             if open.three_way {
                 app.open_files_3way(open.left, open.base, path);
             } else {

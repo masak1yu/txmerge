@@ -222,7 +222,7 @@ Press `AllSel` (turns green) to enter select-all mode, then press `LtR` or `RtL`
 
 | Key | Action |
 |-----|--------|
-| `o` / `Ctrl+O` | Open files (file browser dialog) |
+| `o` / `Ctrl+O` | Open files (file browser dialog). Opens in a new tab if the current tab has unsaved changes |
 | `Ctrl+S` | Save the changed panes (save dialog for each) |
 | `F5` / `Ctrl+R` | Refresh comparison |
 | `Ctrl+Z` | Undo |
