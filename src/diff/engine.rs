@@ -8,21 +8,11 @@ const LARGE_FILE_THRESHOLD: usize = 10_000;
 const DIFF_TIMEOUT: Duration = Duration::from_secs(5);
 const WORD_DIFF_LINE_LIMIT: usize = 20_000;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct DiffOptions {
     pub ignore_whitespace: bool,
     pub ignore_case: bool,
     pub ignore_blank_lines: bool,
-}
-
-impl Default for DiffOptions {
-    fn default() -> Self {
-        Self {
-            ignore_whitespace: false,
-            ignore_case: false,
-            ignore_blank_lines: false,
-        }
-    }
 }
 
 pub fn compute_diff(
@@ -112,19 +102,19 @@ pub fn compute_diff(
                         right_word_segments: right_segs,
                     });
                 }
-                for j in n_pairs..del_indices.len() {
+                for del in del_indices.iter().skip(n_pairs) {
                     lines.push(DiffLine {
-                        left_line_no: Some(del_indices[j] + 1),
+                        left_line_no: Some(del + 1),
                         right_line_no: None,
                         status: LineStatus::Removed,
                         left_word_segments: Vec::new(),
                         right_word_segments: Vec::new(),
                     });
                 }
-                for j in n_pairs..ins_indices.len() {
+                for ins in ins_indices.iter().skip(n_pairs) {
                     lines.push(DiffLine {
                         left_line_no: None,
-                        right_line_no: Some(ins_indices[j] + 1),
+                        right_line_no: Some(ins + 1),
                         status: LineStatus::Added,
                         left_word_segments: Vec::new(),
                         right_word_segments: Vec::new(),
@@ -184,11 +174,11 @@ fn compute_word_diff(left: &str, right: &str) -> (Vec<WordDiffSegment>, Vec<Word
 }
 
 fn push_segment(segs: &mut Vec<WordDiffSegment>, text: &str, changed: bool) {
-    if let Some(last) = segs.last_mut() {
-        if last.changed == changed {
-            last.text.push_str(text);
-            return;
-        }
+    if let Some(last) = segs.last_mut()
+        && last.changed == changed
+    {
+        last.text.push_str(text);
+        return;
     }
     segs.push(WordDiffSegment {
         text: text.to_string(),

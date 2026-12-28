@@ -86,10 +86,12 @@ pub fn draw(f: &mut Frame, app: &App, area: Rect) {
     let header = build_row(
         "St. ",
         &truncate_pad("Path", path_width),
-        &format!("{:<width$}", "Left Modified", width = W_DATE),
-        &format!("{:>width$}", "Left Size", width = W_SIZE),
-        &format!("{:<width$}", "Right Modified", width = W_DATE),
-        &format!("{:>width$}", "Right Size", width = W_SIZE),
+        [
+            format!("{:<width$}", "Left Modified", width = W_DATE),
+            format!("{:>width$}", "Left Size", width = W_SIZE),
+            format!("{:<width$}", "Right Modified", width = W_DATE),
+            format!("{:>width$}", "Right Size", width = W_SIZE),
+        ],
         header_style,
         header_style,
     );
@@ -136,10 +138,7 @@ pub fn draw(f: &mut Frame, app: &App, area: Rect) {
         let line = build_row(
             status_label,
             &path_str,
-            &left_date,
-            &left_size,
-            &right_date,
-            &right_size,
+            [left_date, left_size, right_date, right_size],
             status_style,
             text_style,
         );
@@ -153,10 +152,7 @@ pub fn draw(f: &mut Frame, app: &App, area: Rect) {
 fn build_row<'a>(
     status: &'a str,
     path: &str,
-    left_date: &str,
-    left_size: &str,
-    right_date: &str,
-    right_size: &str,
+    [left_date, left_size, right_date, right_size]: [String; 4],
     status_style: Style,
     text_style: Style,
 ) -> Line<'a> {
@@ -168,13 +164,13 @@ fn build_row<'a>(
         Span::styled(" ", text_style),
         Span::styled(path.to_string(), text_style),
         Span::styled(" ", text_style),
-        Span::styled(left_date.to_string(), text_style),
+        Span::styled(left_date, text_style),
         Span::styled(" ", dim),
-        Span::styled(left_size.to_string(), text_style),
+        Span::styled(left_size, text_style),
         Span::styled(" ", dim),
-        Span::styled(right_date.to_string(), text_style),
+        Span::styled(right_date, text_style),
         Span::styled(" ", dim),
-        Span::styled(right_size.to_string(), text_style),
+        Span::styled(right_size, text_style),
     ])
 }
 

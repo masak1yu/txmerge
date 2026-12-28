@@ -97,14 +97,16 @@ fn handle_update_mode(app: &mut App, key: KeyEvent) {
 
 fn handle_mouse_click(app: &mut App, x: u16, y: u16) {
     // Check dialog close button first (any dialog mode)
-    if !matches!(app.mode, AppMode::Normal | AppMode::Editing) {
-        if let Some(rect) = ui::dialog_close_rect() {
-            if x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height {
-                app.mode = AppMode::Normal;
-                app.file_browser = None;
-                return;
-            }
-        }
+    if !matches!(app.mode, AppMode::Normal | AppMode::Editing)
+        && let Some(rect) = ui::dialog_close_rect()
+        && x >= rect.x
+        && x < rect.x + rect.width
+        && y >= rect.y
+        && y < rect.y + rect.height
+    {
+        app.mode = AppMode::Normal;
+        app.file_browser = None;
+        return;
     }
 
     // File browser list click
@@ -115,90 +117,92 @@ fn handle_mouse_click(app: &mut App, x: u16, y: u16) {
             | AppMode::OpenBase
             | AppMode::SaveLeft
             | AppMode::SaveRight
-    ) {
-        if let Some(rect) = ui::file_browser_list_rect() {
-            if x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height {
-                let row = (y - rect.y) as usize;
-                if let Some(ref mut browser) = app.file_browser {
-                    let clicked_idx = browser.scroll_offset + row;
-                    if clicked_idx < browser.entries.len() {
-                        if browser.selected == clicked_idx {
-                            // Click on already-selected item -> enter/select
-                            if browser.is_save_mode() {
-                                let entry = &browser.entries[clicked_idx];
-                                if entry.is_dir {
-                                    browser.enter();
-                                } else {
-                                    // Put filename into input
-                                    browser.filename_input = Some(entry.name.clone());
-                                }
-                            } else {
-                                let selected_file = browser.enter();
-                                if let Some(path) = selected_file {
-                                    file_browser_select(app, path);
-                                }
-                            }
+    ) && let Some(rect) = ui::file_browser_list_rect()
+        && x >= rect.x
+        && x < rect.x + rect.width
+        && y >= rect.y
+        && y < rect.y + rect.height
+    {
+        let row = (y - rect.y) as usize;
+        if let Some(ref mut browser) = app.file_browser {
+            let clicked_idx = browser.scroll_offset + row;
+            if clicked_idx < browser.entries.len() {
+                if browser.selected == clicked_idx {
+                    // Click on already-selected item -> enter/select
+                    if browser.is_save_mode() {
+                        let entry = &browser.entries[clicked_idx];
+                        if entry.is_dir {
+                            browser.enter();
                         } else {
-                            browser.selected = clicked_idx;
+                            // Put filename into input
+                            browser.filename_input = Some(entry.name.clone());
+                        }
+                    } else {
+                        let selected_file = browser.enter();
+                        if let Some(path) = selected_file {
+                            file_browser_select(app, path);
                         }
                     }
+                } else {
+                    browser.selected = clicked_idx;
                 }
-                return;
             }
         }
+        return;
     }
 
     // Dir compare list click
-    if app.active_tab().is_dir_compare {
-        if let Some(rect) = ui::dir_view::dir_list_rect() {
-            if x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height {
-                let header_rows = 2u16; // header + separator
-                if y >= rect.y + header_rows {
-                    let row = (y - rect.y - header_rows) as usize;
-                    // Compute display scroll_offset matching the draw function's logic
-                    let list_capacity = (rect.height as usize).saturating_sub(header_rows as usize);
-                    let scroll_offset = if let Some(ref r) = app.active_tab().dir_result {
-                        if r.selected < r.scroll_offset {
-                            r.selected
-                        } else if list_capacity > 0 && r.selected >= r.scroll_offset + list_capacity
-                        {
-                            r.selected + 1 - list_capacity
-                        } else {
-                            r.scroll_offset
-                        }
-                    } else {
-                        0
-                    };
-                    let clicked = scroll_offset + row;
-                    if let Some(ref mut r) = app.active_tab_mut().dir_result {
-                        if clicked < r.entries.len() {
-                            r.selected = clicked;
-                        }
-                    }
+    if app.active_tab().is_dir_compare
+        && let Some(rect) = ui::dir_view::dir_list_rect()
+        && x >= rect.x
+        && x < rect.x + rect.width
+        && y >= rect.y
+        && y < rect.y + rect.height
+    {
+        let header_rows = 2u16; // header + separator
+        if y >= rect.y + header_rows {
+            let row = (y - rect.y - header_rows) as usize;
+            // Compute display scroll_offset matching the draw function's logic
+            let list_capacity = (rect.height as usize).saturating_sub(header_rows as usize);
+            let scroll_offset = if let Some(ref r) = app.active_tab().dir_result {
+                if r.selected < r.scroll_offset {
+                    r.selected
+                } else if list_capacity > 0 && r.selected >= r.scroll_offset + list_capacity {
+                    r.selected + 1 - list_capacity
+                } else {
+                    r.scroll_offset
                 }
-                return;
+            } else {
+                0
+            };
+            let clicked = scroll_offset + row;
+            if let Some(ref mut r) = app.active_tab_mut().dir_result
+                && clicked < r.entries.len()
+            {
+                r.selected = clicked;
             }
         }
+        return;
     }
 
     // Tab bar click
-    if app.tabs.len() > 1 {
-        if let Some(action) = tab_bar::hit_test(x, y) {
-            match action {
-                tab_bar::TabBarAction::SwitchTab(idx) => {
-                    app.switch_tab(idx);
-                }
-                tab_bar::TabBarAction::CloseTab(idx) => {
-                    app.switch_tab(idx);
-                    if app.active_tab().has_unsaved_changes {
-                        app.mode = AppMode::CloseTabConfirm;
-                    } else {
-                        app.close_tab();
-                    }
+    if app.tabs.len() > 1
+        && let Some(action) = tab_bar::hit_test(x, y)
+    {
+        match action {
+            tab_bar::TabBarAction::SwitchTab(idx) => {
+                app.switch_tab(idx);
+            }
+            tab_bar::TabBarAction::CloseTab(idx) => {
+                app.switch_tab(idx);
+                if app.active_tab().has_unsaved_changes {
+                    app.mode = AppMode::CloseTabConfirm;
+                } else {
+                    app.close_tab();
                 }
             }
-            return;
         }
+        return;
     }
 
     // Panel click -- enter or move edit cursor
@@ -223,12 +227,11 @@ fn handle_mouse_click(app: &mut App, x: u16, y: u16) {
     }
 
     // Menu bar click (row 0) -- works in all modes
-    if y == 0 {
-        if let Some(action) = menu_bar::hit_test(x) {
-            if app.mode == AppMode::Normal {
-                execute_menu_action(app, action);
-            }
-        }
+    if y == 0
+        && let Some(action) = menu_bar::hit_test(x)
+        && app.mode == AppMode::Normal
+    {
+        execute_menu_action(app, action);
     }
 }
 
@@ -254,18 +257,20 @@ fn hit_test_panel(app: &App, x: u16, y: u16) -> Option<(PanelSide, usize, usize)
                 three_way_view::right_panel_rect as fn() -> Option<ratatui::layout::Rect>,
             ),
         ] {
-            if let Some(rect) = rect_fn() {
-                if x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height
-                {
-                    let row = (y - rect.y) as usize;
-                    let display_line = tab.scroll_offset + row;
-                    let col = if x >= rect.x + line_no_width {
-                        (x - rect.x - line_no_width) as usize
-                    } else {
-                        0
-                    };
-                    return Some((panel, display_line, col));
-                }
+            if let Some(rect) = rect_fn()
+                && x >= rect.x
+                && x < rect.x + rect.width
+                && y >= rect.y
+                && y < rect.y + rect.height
+            {
+                let row = (y - rect.y) as usize;
+                let display_line = tab.scroll_offset + row;
+                let col = if x >= rect.x + line_no_width {
+                    (x - rect.x - line_no_width) as usize
+                } else {
+                    0
+                };
+                return Some((panel, display_line, col));
             }
         }
     } else {
@@ -279,18 +284,20 @@ fn hit_test_panel(app: &App, x: u16, y: u16) -> Option<(PanelSide, usize, usize)
                 diff_view::right_panel_rect as fn() -> Option<ratatui::layout::Rect>,
             ),
         ] {
-            if let Some(rect) = rect_fn() {
-                if x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height
-                {
-                    let row = (y - rect.y) as usize;
-                    let display_line = tab.scroll_offset + row;
-                    let col = if x >= rect.x + line_no_width {
-                        (x - rect.x - line_no_width) as usize
-                    } else {
-                        0
-                    };
-                    return Some((panel, display_line, col));
-                }
+            if let Some(rect) = rect_fn()
+                && x >= rect.x
+                && x < rect.x + rect.width
+                && y >= rect.y
+                && y < rect.y + rect.height
+            {
+                let row = (y - rect.y) as usize;
+                let display_line = tab.scroll_offset + row;
+                let col = if x >= rect.x + line_no_width {
+                    (x - rect.x - line_no_width) as usize
+                } else {
+                    0
+                };
+                return Some((panel, display_line, col));
             }
         }
     }
@@ -729,17 +736,17 @@ fn handle_save_browser_mode(app: &mut App, key: KeyEvent) {
             }
         }
         KeyCode::Backspace => {
-            if let Some(ref mut browser) = app.file_browser {
-                if let Some(ref mut fname) = browser.filename_input {
-                    fname.pop();
-                }
+            if let Some(ref mut browser) = app.file_browser
+                && let Some(ref mut fname) = browser.filename_input
+            {
+                fname.pop();
             }
         }
         KeyCode::Char(c) => {
-            if let Some(ref mut browser) = app.file_browser {
-                if let Some(ref mut fname) = browser.filename_input {
-                    fname.push(c);
-                }
+            if let Some(ref mut browser) = app.file_browser
+                && let Some(ref mut fname) = browser.filename_input
+            {
+                fname.push(c);
             }
         }
         _ => {}

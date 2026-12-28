@@ -28,6 +28,7 @@ src/
 │   ├── three_way.rs     # 3-way merge (base↔left, base↔right hunk merge)
 │   └── dir_compare.rs  # Directory scanning + classification (Changed/LeftOnly/RightOnly/Equal)
 ├── file_browser.rs      # File browser dialog (open/save)
+├── e2e/                 # テスト専用: キー・マウス操作 → 保存ファイル・画面
 ├── update.rs            # Latest release check (GitHub API, fixed URLs)
 ├── self_update.rs       # Download, verify and replace the executable
 ├── update_session.rs    # Update dialog state + Updater (shared with CLI)
@@ -40,7 +41,7 @@ src/
 
 ```bash
 cargo build                                    # Build
-cargo test                                     # Run tests (82 tests)
+cargo test                                     # Run tests (108 tests)
 cargo test -- --ignored                        # Also download the published release
 cargo run -- --update                          # Self-update (refused for cargo builds)
 cargo run -- <left> <right>                    # 2-way diff (files or dirs)
@@ -60,6 +61,12 @@ cargo run                                      # Blank screen, click or 'i' to e
 - **select_all**: Bool per tab. When true, copy_left_to_right/right_to_left copies all diffs instead of current. Cleared after copy.
 - **Update is manual**: No automatic check or restart. Tests never connect to GitHub (inject `Updater`).
 - **Dir compare**: TabState.is_dir_compare flag. DirCompareResult holds entry list + selected index. Scroll computed per-frame in dir_view::draw. Enter key opens selected entry in new tab as 2-way diff.
+
+## Tests
+
+- 通しのテストは `src/e2e/`。内部状態を直接書き換えず、操作して、ファイル・画面・mode で確かめる。
+- `ui::draw` を呼ぶテストは `ui::draw_lock()` を取る（当たり判定が static）。
+- 未修正の不具合は `src/e2e/known_bugs.rs` に正しい期待値で書き、`#[ignore = "known bug: #N"]` を付ける。直した PR で外す。
 
 ## Key Bindings
 

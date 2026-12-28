@@ -261,8 +261,6 @@ impl App {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Mutex;
-
     use crossterm::event::{
         Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
     };
@@ -273,9 +271,6 @@ mod tests {
     use crate::events::handle_event;
     use crate::self_update::Source;
     use crate::ui;
-
-    /// ui の当たり判定は static なので、描画するテストは直列にする
-    static DRAW: Mutex<()> = Mutex::new(());
 
     const NAME: &str = "txmerge-test.tar.gz";
 
@@ -401,7 +396,7 @@ mod tests {
     #[test]
     fn a_blocked_update_cannot_be_started() {
         // What: 更新できないときは理由と URL を出し、Enter でも始まらない。
-        let _lock = DRAW.lock().unwrap_or_else(|e| e.into_inner());
+        let _lock = ui::draw_lock();
         let mut app = app_with(newer("notes"));
         app.updater.target = Arc::new(|| Err(Blocker::CargoInstalled));
         app.open_update();
@@ -448,7 +443,7 @@ mod tests {
     #[test]
     fn closing_while_downloading_cancels() {
         // What: Esc でも [x] でもダウンロードが中止され、作業フォルダが残らない。
-        let _lock = DRAW.lock().unwrap_or_else(|e| e.into_inner());
+        let _lock = ui::draw_lock();
         for click in [false, true] {
             let dir = crate::self_update::tests::Dir::new(if click { "x" } else { "esc" });
             let mut app = downloading(&dir.0.join("bin"));
@@ -479,7 +474,7 @@ mod tests {
     #[test]
     fn mouse_does_not_reach_the_tab_behind() {
         // What: ダイアログ中のクリックとホイールは後ろのタブを動かさない。
-        let _lock = DRAW.lock().unwrap_or_else(|e| e.into_inner());
+        let _lock = ui::draw_lock();
         let mut app = app_with(newer("notes"));
         app.active_tab_mut().left_buf = vec!["a".into(); 100];
         app.active_tab_mut().right_buf = vec!["b".into(); 100];
@@ -512,7 +507,7 @@ mod tests {
     #[test]
     fn the_dialog_renders_at_any_size() {
         // What: 全状態が通常と極小の端末で描ける。制御文字は描画しない。
-        let _lock = DRAW.lock().unwrap_or_else(|e| e.into_inner());
+        let _lock = ui::draw_lock();
         let notes = format!(
             "\x1b[31mred\x07\u{202e}\n{}\n日本語の長い行",
             "x".repeat(300)
@@ -553,7 +548,7 @@ mod tests {
     #[test]
     fn long_notes_scroll_within_bounds() {
         // What: ↑↓ でノートが動き、端で止まる。
-        let _lock = DRAW.lock().unwrap_or_else(|e| e.into_inner());
+        let _lock = ui::draw_lock();
         let notes: String = (0..100).map(|i| format!("line{i}\n")).collect();
         let mut app = app_with(newer(&notes));
         app.open_update();

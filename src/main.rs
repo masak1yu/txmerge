@@ -1,6 +1,8 @@
 mod app;
 mod cli_update;
 mod diff;
+#[cfg(test)]
+mod e2e;
 mod events;
 mod file_browser;
 mod models;

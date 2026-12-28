@@ -27,8 +27,9 @@ pub fn hit_test(x: u16, y: u16) -> Option<TabBarAction> {
             return None;
         }
         let count = TAB_BAR_REGION_COUNT;
-        for i in 0..count {
-            let (x_start, x_end, action) = TAB_BAR_REGIONS[i];
+        // static mut は参照を作れないので写しを使う
+        let regions = TAB_BAR_REGIONS;
+        for (x_start, x_end, action) in regions.into_iter().take(count) {
             if x >= x_start && x < x_end {
                 return action;
             }
