@@ -139,7 +139,7 @@ Then use with:
 git mergetool
 ```
 
-txmerge opens a 3-way merge view. Press `Ctrl+S` to save the resolved result and exit with code 0. Quitting without saving exits with code 1 (conflict unresolved).
+txmerge opens a 3-way merge view. Press `Ctrl+S` to save the resolved result and exit with code 0. Quitting without saving exits with code 1 (conflict unresolved). Only the tab opened at startup writes to `--output`; other tabs save normally. `--output` requires three files.
 
 ### Branch comparison with --git
 

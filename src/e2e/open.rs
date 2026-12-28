@@ -9,7 +9,7 @@ use super::{Dir, Tui, pair, read, three};
 use crate::app::AppMode;
 
 /// ファイル選択ダイアログで `path` を選ぶ
-fn select(tui: &mut Tui, path: &Path) {
+pub(super) fn select(tui: &mut Tui, path: &Path) {
     let browser = tui.app.file_browser.as_mut().unwrap();
     // 最初の表示はテストを動かした場所なので、一時ディレクトリへ移す
     browser.current_dir = path.parent().unwrap().into();
