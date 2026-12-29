@@ -90,9 +90,15 @@ txmerge
 
 Line endings (LF, CRLF, CR or mixed) and the presence of a final newline are kept when saving. New and copied lines use the most common line ending of the file they are added to.
 
+### Encodings
+
+The encoding is detected when a file is opened, shown in the pane title unless it is plain UTF-8, and kept when saving: UTF-8 (with or without BOM), UTF-16 with BOM, Shift_JIS, EUC-JP, ISO-2022-JP and other legacy encodings such as windows-1252, GBK and EUC-KR. The locale (`LANG` etc.) helps to detect short texts.
+
+A character that the encoding of the file cannot represent is never replaced: saving fails and shows the character.
+
 ### Files that cannot be read
 
-txmerge reads UTF-8 text. If a file is binary, uses another encoding or cannot be read, the tab is read-only: the reason is shown in the status bar, and editing, copying and saving are disabled so that the file is not overwritten. A path that does not exist opens as an empty file.
+If a file is binary, its encoding cannot be determined, or it cannot be read, the tab is read-only: the reason is shown in the status bar, and editing, copying and saving are disabled so that the file is not overwritten. A path that does not exist opens as an empty file.
 
 ## Git Integration
 
