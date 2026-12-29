@@ -2,6 +2,7 @@
 
 mod copy_next;
 mod encodings;
+mod ignore;
 mod line_endings;
 mod open;
 mod output;

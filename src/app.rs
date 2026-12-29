@@ -254,7 +254,12 @@ impl TabState {
         // Clear stale edit state — diff line layout is about to change (WinXMerge pattern)
         self.edit_state = None;
         if self.is_three_way {
-            let result = compute_three_way_diff(&self.base_buf, &self.left_buf, &self.right_buf);
+            let result = compute_three_way_diff(
+                &self.base_buf,
+                &self.left_buf,
+                &self.right_buf,
+                &self.diff_options,
+            );
             if reset_position {
                 self.current_diff = if !result.diff_positions.is_empty() {
                     0

@@ -250,7 +250,7 @@ Press `AllSel` (turns green) to enter select-all mode, then press `LtR` or `RtL`
 | Key | Action |
 |-----|--------|
 | `F9` | Toggle whitespace ignore |
-| `Ctrl+I` | Toggle case ignore |
+| `Ctrl+I` / `Tab` | Toggle case ignore |
 
 ### Update
 

@@ -186,7 +186,7 @@ fn push_segment(segs: &mut Vec<WordDiffSegment>, text: &str, changed: bool) {
     });
 }
 
-fn normalize_lines(lines: &[String], options: &DiffOptions) -> Vec<String> {
+pub(super) fn normalize_lines(lines: &[String], options: &DiffOptions) -> Vec<String> {
     let mut result = Vec::with_capacity(lines.len());
     for line in lines {
         if options.ignore_blank_lines && line.trim().is_empty() {
