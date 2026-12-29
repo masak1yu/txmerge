@@ -7,6 +7,7 @@ use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Paragraph};
 
+use super::display::expand_text;
 use crate::app::App;
 use crate::models::diff_line::DirEntryStatus;
 
@@ -120,7 +121,7 @@ pub fn draw(f: &mut Frame, app: &App, area: Rect) {
             DirEntryStatus::Equal => ("== \u{2502}", Color::Rgb(80, 80, 80)),
         };
 
-        let path_str = truncate_pad(&entry.rel_path.to_string_lossy(), path_width);
+        let path_str = truncate_pad(&expand_text(&entry.rel_path.to_string_lossy()), path_width);
         let left_date = fmt_time_opt(entry.left_modified, W_DATE);
         let left_size = fmt_size_opt(entry.left_size, W_SIZE);
         let right_date = fmt_time_opt(entry.right_modified, W_DATE);

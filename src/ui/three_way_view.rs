@@ -2,8 +2,9 @@ use ratatui::Frame;
 use ratatui::layout::{Constraint, Direction, Layout, Rect};
 use ratatui::style::{Color, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, Borders, Paragraph};
+use ratatui::widgets::{Block, Borders};
 
+use super::{display, text_panel};
 use crate::app::{App, AppMode, PanelSide};
 use crate::models::diff_line::ThreeWayStatus;
 
@@ -189,9 +190,9 @@ pub fn draw(f: &mut Frame, app: &App, area: Rect) {
         }
 
         let h = tab.h_scroll as u16;
-        f.render_widget(Paragraph::new(left_lines).scroll((0, h)), left_inner);
-        f.render_widget(Paragraph::new(base_lines_render).scroll((0, h)), base_inner);
-        f.render_widget(Paragraph::new(right_lines).scroll((0, h)), right_inner);
+        f.render_widget(text_panel(left_lines, h), left_inner);
+        f.render_widget(text_panel(base_lines_render, h), base_inner);
+        f.render_widget(text_panel(right_lines, h), right_inner);
 
         // Cursor
         if let Some((panel, source_line, cursor_col)) = edit_info {
@@ -203,9 +204,7 @@ pub fn draw(f: &mut Frame, app: &App, area: Rect) {
             let row_on_screen = source_line.saturating_sub(tab.scroll_offset);
             if (row_on_screen as u16) < panel_rect.height {
                 let display_col = if let Some(ref live) = edit_live_text {
-                    use unicode_width::UnicodeWidthStr;
-                    let prefix: String = live.chars().take(cursor_col).collect();
-                    prefix.width()
+                    display::column_of(live, cursor_col)
                 } else {
                     cursor_col
                 };
@@ -303,9 +302,9 @@ pub fn draw(f: &mut Frame, app: &App, area: Rect) {
     }
 
     let h = tab.h_scroll as u16;
-    f.render_widget(Paragraph::new(left_lines).scroll((0, h)), left_inner);
-    f.render_widget(Paragraph::new(base_lines).scroll((0, h)), base_inner);
-    f.render_widget(Paragraph::new(right_lines).scroll((0, h)), right_inner);
+    f.render_widget(text_panel(left_lines, h), left_inner);
+    f.render_widget(text_panel(base_lines, h), base_inner);
+    f.render_widget(text_panel(right_lines, h), right_inner);
 
     // Render cursor if editing
     if app.mode == AppMode::Editing
@@ -328,10 +327,8 @@ pub fn draw(f: &mut Frame, app: &App, area: Rect) {
             .unwrap_or(es.source_line)
             .saturating_sub(tab.scroll_offset);
         if (row_on_screen as u16) < panel_rect.height {
-            let display_col = if let Some(live) = tab.edit_current_line_text() {
-                use unicode_width::UnicodeWidthStr;
-                let prefix: String = live.chars().take(es.cursor_col).collect();
-                prefix.width()
+            let display_col = if let Some(ref live) = tab.edit_current_line_text() {
+                display::column_of(live, es.cursor_col)
             } else {
                 es.cursor_col
             };

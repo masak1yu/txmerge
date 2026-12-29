@@ -1,5 +1,6 @@
 pub mod diff_view;
 pub mod dir_view;
+pub mod display;
 pub mod menu_bar;
 pub mod status_bar;
 pub mod tab_bar;
@@ -139,6 +140,12 @@ fn draw_close_button(f: &mut Frame, popup_area: Rect) {
     }
 }
 
+/// 行番号と本文の行を並べたペイン
+fn text_panel(lines: Vec<Line<'static>>, h_scroll: u16) -> Paragraph<'static> {
+    let lines: Vec<Line> = lines.into_iter().map(display::expand_line).collect();
+    Paragraph::new(lines).scroll((0, h_scroll))
+}
+
 fn center_popup(area: Rect, width: u16, height: u16) -> Rect {
     let vertical = Layout::default()
         .direction(Direction::Vertical)
@@ -217,7 +224,7 @@ fn draw_file_browser_dialog(f: &mut Frame, app: &App, area: Rect) {
         (rows[0], rows[1], rows[2], rows[3], rows[4]);
 
     // Current directory path
-    let dir_display = browser.current_dir.to_string_lossy().to_string();
+    let dir_display = display::expand_text(&browser.current_dir.to_string_lossy());
     let dir_line = Paragraph::new(dir_display).style(Style::default().fg(Color::Yellow));
     f.render_widget(dir_line, dir_rect);
 
@@ -263,7 +270,7 @@ fn draw_file_browser_dialog(f: &mut Frame, app: &App, area: Rect) {
             ("   ", normal_style)
         };
 
-        let display = format!("{}{}", prefix, entry.name);
+        let display = format!("{}{}", prefix, display::expand_text(&entry.name));
         let line = Paragraph::new(display).style(style);
         let line_rect = Rect {
             y: list_rect.y + i as u16,

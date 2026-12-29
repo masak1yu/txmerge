@@ -1,6 +1,7 @@
 //! キー入力・マウス操作から、保存されるファイル・画面までを通すテスト
 
 mod copy_next;
+mod display;
 mod encodings;
 mod ignore;
 mod line_endings;
@@ -159,6 +160,15 @@ impl Tui {
         let _lock = ui::draw_lock();
         let lines: Vec<String> = self.draw(width, height).into_iter().map(|l| l.0).collect();
         lines.join("\n")
+    }
+
+    /// カーソルの桁と行
+    fn cursor(&self, width: u16, height: u16) -> (u16, u16) {
+        let _lock = ui::draw_lock();
+        let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+        terminal.draw(|f| ui::draw(f, &self.app)).unwrap();
+        let position = terminal.get_cursor_position().unwrap();
+        (position.x, position.y)
     }
 
     /// 画面上の文字列（複数あれば最後のもの）を左クリックする
