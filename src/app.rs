@@ -11,6 +11,7 @@ use crate::line_endings::Text;
 use crate::models::diff_line::{
     DiffResult, DirCompareResult, LineStatus, ThreeWayResult, ThreeWayStatus,
 };
+use crate::ui::display;
 use crate::update_session::{UpdateSession, Updater};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -1660,6 +1661,16 @@ impl App {
         self.active_tab_mut()
             .enter_edit_mode(panel, display_line, col);
         self.mode = AppMode::Editing;
+    }
+
+    /// `column` は表示上の桁。文字の位置に直して編集を始める
+    pub fn enter_edit_mode_at(&mut self, panel: PanelSide, display_line: usize, column: usize) {
+        let tab = self.active_tab();
+        let col = tab
+            .resolve_display_to_source(display_line, panel)
+            .and_then(|line| tab.buf(panel).get(line))
+            .map_or(0, |text| display::index_at(text, column));
+        self.enter_edit_mode(panel, display_line, col);
     }
 
     pub fn exit_edit_mode(&mut self) {

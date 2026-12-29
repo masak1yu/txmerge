@@ -220,14 +220,14 @@ fn handle_mouse_click(app: &mut App, x: u16, y: u16) {
 
     // Panel click -- enter or move edit cursor
     if matches!(app.mode, AppMode::Normal | AppMode::Editing) {
-        if let Some((panel, display_line, col)) = hit_test_panel(app, x, y) {
+        if let Some((panel, display_line, column)) = hit_test_panel(app, x, y) {
             if app.mode == AppMode::Editing {
                 // Already editing -- exit current edit (recomputes diff if dirty),
                 // then re-enter at the new position
                 app.exit_edit_mode();
-                app.enter_edit_mode(panel, display_line, col);
+                app.enter_edit_mode_at(panel, display_line, column);
             } else {
-                app.enter_edit_mode(panel, display_line, col);
+                app.enter_edit_mode_at(panel, display_line, column);
             }
             return;
         }
@@ -248,73 +248,33 @@ fn handle_mouse_click(app: &mut App, x: u16, y: u16) {
     }
 }
 
-/// Hit-test: check if (x, y) is inside a diff panel. Returns (panel, display_line, col).
+/// Hit-test: check if (x, y) is inside a diff panel. Returns (panel, display_line, column).
+/// `column` は行の先頭からの表示上の桁
 fn hit_test_panel(app: &App, x: u16, y: u16) -> Option<(PanelSide, usize, usize)> {
     use crate::ui::{diff_view, three_way_view};
 
     let tab = app.active_tab();
     let line_no_width = 5u16;
 
-    if tab.is_three_way {
-        for (panel, rect_fn) in [
-            (
-                PanelSide::Left,
-                three_way_view::left_panel_rect as fn() -> Option<ratatui::layout::Rect>,
-            ),
-            (
-                PanelSide::Base,
-                three_way_view::base_panel_rect as fn() -> Option<ratatui::layout::Rect>,
-            ),
-            (
-                PanelSide::Right,
-                three_way_view::right_panel_rect as fn() -> Option<ratatui::layout::Rect>,
-            ),
-        ] {
-            if let Some(rect) = rect_fn()
-                && x >= rect.x
-                && x < rect.x + rect.width
-                && y >= rect.y
-                && y < rect.y + rect.height
-            {
-                let row = (y - rect.y) as usize;
-                let display_line = tab.scroll_offset + row;
-                let col = if x >= rect.x + line_no_width {
-                    (x - rect.x - line_no_width) as usize
-                } else {
-                    0
-                };
-                return Some((panel, display_line, col));
-            }
-        }
+    let panels = if tab.is_three_way {
+        [
+            (PanelSide::Left, three_way_view::left_panel_rect()),
+            (PanelSide::Base, three_way_view::base_panel_rect()),
+            (PanelSide::Right, three_way_view::right_panel_rect()),
+        ]
     } else {
-        for (panel, rect_fn) in [
-            (
-                PanelSide::Left,
-                diff_view::left_panel_rect as fn() -> Option<ratatui::layout::Rect>,
-            ),
-            (
-                PanelSide::Right,
-                diff_view::right_panel_rect as fn() -> Option<ratatui::layout::Rect>,
-            ),
-        ] {
-            if let Some(rect) = rect_fn()
-                && x >= rect.x
-                && x < rect.x + rect.width
-                && y >= rect.y
-                && y < rect.y + rect.height
-            {
-                let row = (y - rect.y) as usize;
-                let display_line = tab.scroll_offset + row;
-                let col = if x >= rect.x + line_no_width {
-                    (x - rect.x - line_no_width) as usize
-                } else {
-                    0
-                };
-                return Some((panel, display_line, col));
-            }
-        }
-    }
-    None
+        [
+            (PanelSide::Left, diff_view::left_panel_rect()),
+            (PanelSide::Right, diff_view::right_panel_rect()),
+            (PanelSide::Base, None),
+        ]
+    };
+    let (panel, rect) = panels
+        .into_iter()
+        .find_map(|(panel, rect)| Some((panel, rect.filter(|r| r.contains((x, y).into()))?)))?;
+    let display_line = tab.scroll_offset + (y - rect.y) as usize;
+    let column = (tab.h_scroll + (x - rect.x) as usize).saturating_sub(line_no_width as usize);
+    Some((panel, display_line, column))
 }
 
 fn handle_normal_mode(app: &mut App, key: KeyEvent) {
