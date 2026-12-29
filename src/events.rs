@@ -428,6 +428,8 @@ fn handle_normal_mode(app: &mut App, key: KeyEvent) {
         KeyCode::F(9) => app.toggle_ignore_whitespace(),
         // Toggle case ignore: Ctrl+I
         KeyCode::Char('i') if ctrl => app.toggle_ignore_case(),
+        // 多くの端末では Ctrl+I と Tab が同じ文字で届く
+        KeyCode::Tab => app.toggle_ignore_case(),
 
         // Check for updates: U
         KeyCode::Char('U') if !ctrl && !alt => app.open_update(),

@@ -43,7 +43,7 @@ src/
 
 ```bash
 cargo build                                    # Build
-cargo test                                     # Run tests (173 tests)
+cargo test                                     # Run tests (176 tests)
 cargo test -- --ignored                        # Also download the published release
 cargo run -- --update                          # Self-update (refused for cargo builds)
 cargo run -- <left> <right>                    # 2-way diff (files or dirs)
@@ -92,7 +92,7 @@ sh scripts/test-install.sh                     # Test scripts/install.sh (fake c
 - `F5` — Refresh comparison
 - `F9` — Toggle whitespace ignore
 - `U` — Check for updates
-- `Ctrl+I` — Toggle case ignore
+- `Ctrl+I` / `Tab` — Toggle case ignore
 - `q` / `Ctrl+Q` — Quit
 
 ### Dir Compare Mode

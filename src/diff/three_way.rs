@@ -1,5 +1,6 @@
 use similar::TextDiff;
 
+use super::engine::{DiffOptions, normalize_lines};
 use crate::models::diff_line::{ThreeWayLine, ThreeWayResult, ThreeWayStatus};
 
 #[derive(Debug, Clone)]
@@ -45,7 +46,18 @@ pub fn compute_three_way_diff(
     base_lines: &[String],
     left_lines: &[String],
     right_lines: &[String],
+    options: &DiffOptions,
 ) -> ThreeWayResult {
+    let options = DiffOptions {
+        // 行を除くと行番号がずれ、別の行を表示・コピーしてしまう
+        ignore_blank_lines: false,
+        ..options.clone()
+    };
+    // 結果は行番号だけなので、表示とコピーには元の行が使われる
+    let base_lines = &normalize_lines(base_lines, &options);
+    let left_lines = &normalize_lines(left_lines, &options);
+    let right_lines = &normalize_lines(right_lines, &options);
+
     let base_refs: Vec<&str> = base_lines.iter().map(|s| s.as_str()).collect();
     let left_refs: Vec<&str> = left_lines.iter().map(|s| s.as_str()).collect();
     let right_refs: Vec<&str> = right_lines.iter().map(|s| s.as_str()).collect();
@@ -315,7 +327,7 @@ mod tests {
     #[test]
     fn test_all_equal() {
         let text = lines("a\nb\nc\n");
-        let result = compute_three_way_diff(&text, &text, &text);
+        let result = compute_three_way_diff(&text, &text, &text, &DiffOptions::default());
         assert_eq!(result.conflict_count, 0);
         assert_eq!(result.diff_positions.len(), 0);
         assert!(
@@ -331,7 +343,7 @@ mod tests {
         let base = lines("a\nb\nc\n");
         let left = lines("a\nX\nc\n");
         let right = lines("a\nb\nc\n");
-        let result = compute_three_way_diff(&base, &left, &right);
+        let result = compute_three_way_diff(&base, &left, &right, &DiffOptions::default());
         assert_eq!(result.conflict_count, 0);
         let changed: Vec<_> = result
             .lines
@@ -346,7 +358,7 @@ mod tests {
         let base = lines("a\nb\nc\n");
         let left = lines("a\nb\nc\n");
         let right = lines("a\nY\nc\n");
-        let result = compute_three_way_diff(&base, &left, &right);
+        let result = compute_three_way_diff(&base, &left, &right, &DiffOptions::default());
         assert_eq!(result.conflict_count, 0);
         let changed: Vec<_> = result
             .lines
@@ -361,7 +373,7 @@ mod tests {
         let base = lines("a\nb\nc\n");
         let left = lines("a\nX\nc\n");
         let right = lines("a\nX\nc\n");
-        let result = compute_three_way_diff(&base, &left, &right);
+        let result = compute_three_way_diff(&base, &left, &right, &DiffOptions::default());
         assert_eq!(result.conflict_count, 0);
         let changed: Vec<_> = result
             .lines
@@ -376,7 +388,7 @@ mod tests {
         let base = lines("a\nb\nc\n");
         let left = lines("a\nX\nc\n");
         let right = lines("a\nY\nc\n");
-        let result = compute_three_way_diff(&base, &left, &right);
+        let result = compute_three_way_diff(&base, &left, &right, &DiffOptions::default());
         assert_eq!(result.conflict_count, 1);
         let conflicts: Vec<_> = result
             .lines
@@ -391,7 +403,7 @@ mod tests {
         let base = lines("a\nc\n");
         let left = lines("a\nb\nc\n");
         let right = lines("a\nc\n");
-        let result = compute_three_way_diff(&base, &left, &right);
+        let result = compute_three_way_diff(&base, &left, &right, &DiffOptions::default());
         assert_eq!(result.conflict_count, 0);
         assert!(
             result
@@ -406,7 +418,7 @@ mod tests {
         let base = lines("a\nb\nc\n");
         let left = lines("a\nb\nc\n");
         let right = lines("a\nc\n");
-        let result = compute_three_way_diff(&base, &left, &right);
+        let result = compute_three_way_diff(&base, &left, &right, &DiffOptions::default());
         assert_eq!(result.conflict_count, 0);
         assert!(
             result
@@ -414,5 +426,31 @@ mod tests {
                 .iter()
                 .any(|l| l.status == ThreeWayStatus::RightChanged)
         );
+    }
+
+    #[test]
+    fn ignored_differences_do_not_count() {
+        // What: 無視する違いは差分に数えず、競合かどうかも無視した後の行で決める。
+        let status = |base: &str, left: &str, right: &str, ws: bool, case: bool| {
+            let options = DiffOptions {
+                ignore_whitespace: ws,
+                ignore_case: case,
+                ignore_blank_lines: true,
+            };
+            let line = |s: &str| vec![s.to_string()];
+            compute_three_way_diff(&line(base), &line(left), &line(right), &options).lines[0]
+                .status
+                .clone()
+        };
+        use ThreeWayStatus::*;
+        assert_eq!(status("a b", "a  b", "A b", false, false), Conflict);
+        assert_eq!(status("a b", "a  b", "A b", true, false), RightChanged);
+        assert_eq!(status("a b", "a  b", "A b", false, true), LeftChanged);
+        assert_eq!(status("a b", "a  b", "A b", true, true), Equal);
+        assert_eq!(status("x", "a b", "A  b", true, true), BothChanged);
+        assert_eq!(status("x", "a b", "A  b", true, false), Conflict);
+        // 空行も行番号を保つ
+        assert_eq!(status("", "  ", "", true, false), Equal);
+        assert_eq!(status("", "x", "", true, false), LeftChanged);
     }
 }
