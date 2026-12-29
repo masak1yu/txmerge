@@ -138,6 +138,8 @@ jobs:
           pack x86_64-unknown-linux-musl txmerge txmerge-linux-x86_64.tar.gz
           pack aarch64-apple-darwin txmerge txmerge-macos-aarch64.tar.gz
           pack x86_64-pc-windows-msvc txmerge.exe txmerge-windows-x86_64.zip
+          # インストーラーが照合に使う
+          (cd dist && for file in *; do sha256sum "$file" > "$file.sha256"; done)
           ls -l dist
 
       - uses: actions/upload-artifact@v7

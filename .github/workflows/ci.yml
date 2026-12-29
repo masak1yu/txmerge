@@ -28,6 +28,17 @@ jobs:
       - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt
       - run: cargo fmt --check
 
+  installer:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - if: runner.os == 'Linux'
+        run: shellcheck scripts/install.sh
+      - run: sh scripts/test-install.sh
+
   test:
     strategy:
       fail-fast: false
