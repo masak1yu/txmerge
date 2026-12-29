@@ -589,13 +589,26 @@ impl TabState {
     }
 
     pub fn copy_left_to_right_and_next(&mut self) {
+        let before = self.diff_count();
         self.copy_left_to_right();
-        self.next_diff();
+        self.move_past_copied(before);
     }
 
     pub fn copy_right_to_left_and_next(&mut self) {
+        let before = self.diff_count();
         self.copy_right_to_left();
-        self.next_diff();
+        self.move_past_copied(before);
+    }
+
+    /// `before` はコピー前の差分の数
+    fn move_past_copied(&mut self, before: u32) {
+        if self.diff_count() < before {
+            // 番号は進めない: コピーした差分が消えたので、同じ番号が次の差分を指している
+            self.scroll_to_current_diff();
+        } else {
+            // 3-way では、もう片方との違いが残ることがある
+            self.next_diff();
+        }
     }
 
     pub fn copy_all_left_to_right(&mut self) {
