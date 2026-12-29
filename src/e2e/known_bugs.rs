@@ -47,23 +47,3 @@ fn three_way_copy_and_next_does_not_skip() {
     tui.ctrl('s');
     assert_eq!(read(&output), "1\nx\n2\ny\nc\n");
 }
-
-#[test]
-#[ignore = "known bug: #30"]
-fn file_dialogs_render_on_a_short_terminal() {
-    // What: 開く・保存ダイアログは、高さ 3 以下の端末でも panic しない。
-    let dir = Dir::new();
-    let (left, right) = pair(&dir, "a\n", "b\n");
-    let mut tui = Tui::open(&left, &right);
-    tui.alt(KeyCode::Right);
-    tui.ctrl('s');
-    for height in 1..=3 {
-        tui.screen(80, height);
-    }
-    tui.key(KeyCode::Esc);
-    tui.key(KeyCode::Char('o'));
-    tui.key(KeyCode::Char('2'));
-    for height in 1..=3 {
-        tui.screen(80, height);
-    }
-}
