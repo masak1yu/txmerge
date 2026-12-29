@@ -1,6 +1,6 @@
 //! キー入力・マウス操作から、保存されるファイル・画面までを通すテスト
 
-mod known_bugs;
+mod copy_next;
 mod line_endings;
 mod open;
 mod output;

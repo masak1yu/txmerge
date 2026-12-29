@@ -42,7 +42,7 @@ src/
 
 ```bash
 cargo build                                    # Build
-cargo test                                     # Run tests (157 tests)
+cargo test                                     # Run tests (162 tests)
 cargo test -- --ignored                        # Also download the published release
 cargo run -- --update                          # Self-update (refused for cargo builds)
 cargo run -- <left> <right>                    # 2-way diff (files or dirs)
@@ -71,7 +71,7 @@ cargo run                                      # Blank screen, click or 'i' to e
 
 - 通しのテストは `src/e2e/`。内部状態を直接書き換えず、操作して、ファイル・画面・mode で確かめる。
 - `ui::draw` を呼ぶテストは `ui::draw_lock()` を取る（当たり判定が static）。
-- 未修正の不具合は `src/e2e/known_bugs.rs` に正しい期待値で書き、`#[ignore = "known bug: #N"]` を付ける。直した PR で外す。
+- 未修正の不具合のテストは正しい期待値で書き、`#[ignore = "known bug: #N"]` を付ける。直した PR で外す。
 
 ## Key Bindings
 
