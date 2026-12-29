@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -43,6 +44,8 @@ pub struct EditState {
     pub display_line: usize, // index in diff result lines
     pub cursor_col: usize,   // char index in line
     pub dirty: bool,
+    /// 編集を始める前の横スクロール
+    h_scroll: usize,
 }
 
 #[derive(Default)]
@@ -100,6 +103,8 @@ pub struct TabState {
     pub current_diff: i32,
     pub scroll_offset: usize,
     pub h_scroll: usize,
+    /// 直近の描画でのペインの内側の (幅, 高さ)
+    pub view_size: Cell<(u16, u16)>,
     pub edit_state: Option<EditState>,
     /// 最後に読み込み・保存した内容
     saved: SavedPanes,
@@ -132,6 +137,7 @@ impl TabState {
             current_diff: -1,
             scroll_offset: 0,
             h_scroll: 0,
+            view_size: Cell::new((0, 0)),
             edit_state: None,
             saved: SavedPanes::default(),
             modified: Modified::default(),
@@ -976,11 +982,17 @@ impl TabState {
             Some(sl) => sl,
             None => return,
         };
+        let row = display_line.saturating_sub(self.scroll_offset);
+        self.start_editing(panel, source_line, col);
+        // 編集中は差分用の空行を出さないので、そのままでは行が画面から外れる
+        if let Some(e) = &self.edit_state {
+            self.scroll_offset = e.source_line.saturating_sub(row);
+        }
+    }
 
-        let buf = self.buf(panel);
-        let source_line = source_line.min(buf.len().saturating_sub(1));
-
-        let display_line = self.find_display_index(source_line, panel, display_line);
+    fn start_editing(&mut self, panel: PanelSide, source_line: usize, col: usize) {
+        let source_line = source_line.min(self.buf(panel).len().saturating_sub(1));
+        let display_line = self.find_display_index(source_line, panel, source_line);
 
         let line_len = self
             .buf(panel)
@@ -996,6 +1008,7 @@ impl TabState {
             display_line,
             cursor_col: col,
             dirty: false,
+            h_scroll: self.h_scroll,
         });
     }
 
@@ -1046,14 +1059,61 @@ impl TabState {
     }
 
     pub fn exit_edit_mode(&mut self) {
-        let dirty = self.edit_state.as_ref().map(|e| e.dirty).unwrap_or(false);
-        self.edit_state = None;
-        if dirty {
+        let Some(edit) = self.edit_state.take() else {
+            return;
+        };
+        if edit.dirty {
             self.update_modified();
             self.recompute_diff_keep_pos();
         } else {
             self.undo_stack.pop();
         }
+        // 差分表示の並びに戻しても、編集していた行を同じ高さに保つ
+        let row = edit.source_line.saturating_sub(self.scroll_offset);
+        self.scroll_offset = self
+            .find_display_index(edit.source_line, edit.panel, edit.source_line)
+            .saturating_sub(row);
+        self.h_scroll = edit.h_scroll;
+    }
+
+    /// 編集中に、画面の `line` 行目（バッファの行番号）へ移る。画面は動かさない
+    pub fn move_edit_to(&mut self, panel: PanelSide, line: usize, column: usize) {
+        let (scroll, h_scroll) = (self.scroll_offset, self.h_scroll);
+        self.exit_edit_mode();
+        let h_scroll_before = std::mem::replace(&mut self.h_scroll, h_scroll);
+        let line = line.min(self.buf(panel).len().saturating_sub(1));
+        let text = self.buf(panel).get(line);
+        let col = text.map_or(0, |text| display::index_at(text, column));
+        self.start_editing(panel, line, col);
+        self.scroll_offset = scroll;
+        if let Some(e) = &mut self.edit_state {
+            e.h_scroll = h_scroll_before;
+        }
+        self.follow_cursor();
+    }
+
+    /// 編集カーソルが見える位置までスクロールする
+    pub fn follow_cursor(&mut self) {
+        const LINE_NO_WIDTH: usize = 5;
+        let Some(e) = &self.edit_state else {
+            return;
+        };
+        let (width, height) = self.view_size.get();
+        let (width, height) = (width as usize, height as usize);
+        if width == 0 || height == 0 {
+            return;
+        }
+        let text = self.buf(e.panel).get(e.source_line);
+        let column = text.map_or(0, |text| display::column_of(text, e.cursor_col));
+        let line = e.source_line;
+        self.scroll_offset = self
+            .scroll_offset
+            .min(line)
+            .max((line + 1).saturating_sub(height));
+        self.h_scroll = self
+            .h_scroll
+            .min(column)
+            .max((LINE_NO_WIDTH + column + 1).saturating_sub(width));
     }
 
     pub fn edit_insert_char(&mut self, ch: char) {
