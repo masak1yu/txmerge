@@ -8,7 +8,8 @@ use crossterm::event::{KeyCode, KeyModifiers};
 use super::{Dir, Tui, read};
 use crate::app::AppMode;
 
-const SHIFT_JIS: &[u8] = b"\x93\xfa\x96\x7b\n";
+/// 途中で切れた Shift_JIS
+const BROKEN: &[u8] = b"\x93\xfa\x96\x7b\x8c\xea\x82\xcc\x95\xb6\x8f\xcd\n\x93";
 const BINARY: &[u8] = b"\x00\x01\xff\xfe";
 /// UTF-8 としては正しいバイナリ
 const NUL: &[u8] = b"a\0b\n";
@@ -39,7 +40,7 @@ fn assert_read_only(tui: &mut Tui) {
 fn unreadable_files_are_never_overwritten() {
     // What: 左右どちらが読めなくても、編集・コピー・保存ができず、両方の中身が残る。
     for (content, reason) in [
-        (SHIFT_JIS, "not UTF-8 text"),
+        (BROKEN, "unknown text encoding or binary file"),
         (BINARY, "binary file"),
         (NUL, "binary file"),
     ] {
@@ -67,13 +68,13 @@ fn an_unreadable_base_is_not_saved_to_output() {
     // What: 3-way の Base が読めなければ、--output にも書かず、保存済みにしない。
     let dir = Dir::new();
     let text = dir.file("text.txt", "a\n");
-    let base = dir.file("base.txt", SHIFT_JIS);
+    let base = dir.file("base.txt", BROKEN);
     let output = dir.file("merged.txt", "before\n");
     let mut tui = Tui::open_3way(&text, &base, &text, Some(output.clone()));
     assert_read_only(&mut tui);
     assert!(!tui.app.output_saved);
     assert_eq!(read(&output), "before\n");
-    assert_eq!(fs::read(&base).unwrap(), SHIFT_JIS);
+    assert_eq!(fs::read(&base).unwrap(), BROKEN);
 }
 
 #[test]
@@ -114,7 +115,7 @@ fn one_sided_entries_of_a_dir_compare_open_normally() {
 fn refreshing_a_repaired_file_unlocks_the_tab() {
     // What: 読める内容に直して F5 すると編集できる。直っていなければ理由が残る。
     let dir = Dir::new();
-    let left: PathBuf = dir.file("left.txt", SHIFT_JIS);
+    let left: PathBuf = dir.file("left.txt", BROKEN);
     let right = dir.file("right.txt", "b\n");
     let mut tui = Tui::open(&left, &right);
     tui.key(KeyCode::F(5));

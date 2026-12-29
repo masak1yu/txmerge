@@ -49,7 +49,11 @@ pub fn draw(f: &mut Frame, app: &App, area: Rect) {
         ])
         .split(area);
 
-    let mark = |panel| if tab.is_modified(panel) { "[*] " } else { "" };
+    let mark = |panel| {
+        let modified = if tab.is_modified(panel) { "[*] " } else { "" };
+        let encoding = tab.encoding_label(panel).map(|name| format!("[{name}] "));
+        format!("{modified}{}", encoding.unwrap_or_default())
+    };
     let left_title = tab
         .left_path
         .as_ref()

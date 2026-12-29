@@ -27,6 +27,7 @@ src/
 │   ├── engine.rs        # 2-way diff (similar crate, Myers/Patience)
 │   ├── three_way.rs     # 3-way merge (base↔left, base↔right hunk merge)
 │   └── dir_compare.rs  # Directory scanning + classification (Changed/LeftOnly/RightOnly/Equal)
+├── encoding.rs          # Encoding detection, lossless decode/encode
 ├── file_browser.rs      # File browser dialog (open/save)
 ├── line_endings.rs      # Per-line EOL kept on load, restored on save
 ├── e2e/                 # テスト専用: キー・マウス操作 → 保存ファイル・画面
@@ -42,7 +43,7 @@ src/
 
 ```bash
 cargo build                                    # Build
-cargo test                                     # Run tests (162 tests)
+cargo test                                     # Run tests (173 tests)
 cargo test -- --ignored                        # Also download the published release
 cargo run -- --update                          # Self-update (refused for cargo builds)
 cargo run -- <left> <right>                    # 2-way diff (files or dirs)
@@ -61,8 +62,9 @@ sh scripts/test-install.sh                     # Test scripts/install.sh (fake c
 - **3-way copy targets Base**: In 3-way mode, Alt+Right = Left→Base, Alt+Left = Right→Base.
 - **h_scroll**: Horizontal scroll offset per tab. Applied via `Paragraph::scroll((0, h_scroll))`. Reset on file open.
 - **select_all**: Bool per tab. When true, copy_left_to_right/right_to_left copies all diffs instead of current. Cleared after copy.
-- **Unreadable files lock the tab**: If any file cannot be read as UTF-8 text, `load_error` is set and edit/copy/save are refused. Missing paths open as empty.
+- **Unreadable files lock the tab**: If any file cannot be decoded losslessly, `load_error` is set and edit/copy/save are refused. Missing paths open as empty.
 - **Unsaved mark**: Each pane is compared with its last loaded/saved content (`saved`) after every change. Save dialogs open only for modified panes (Left → Base → Right).
+- **Encodings**: Only encodings that restore the exact bytes are accepted. Unmappable characters make saving fail; they are never replaced.
 - **Line endings**: Buffers hold lines without EOL. An empty file is 0 lines, a newline-only file is one empty line. `Text::restore` puts EOLs back when saving.
 - **--output**: Only the startup 3-way tab (`is_output`) writes to it. Opening files from that tab always uses a new tab.
 - **Update is manual**: No automatic check or restart. Tests never connect to GitHub (inject `Updater`).

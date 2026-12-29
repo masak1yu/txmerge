@@ -3,6 +3,7 @@ mod cli_update;
 mod diff;
 #[cfg(test)]
 mod e2e;
+mod encoding;
 mod events;
 mod file_browser;
 mod line_endings;

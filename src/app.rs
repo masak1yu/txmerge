@@ -5,6 +5,7 @@ use crate::diff::dir_compare::scan_dirs;
 use crate::diff::engine::{DiffOptions, compute_diff};
 use crate::diff::git_diff::{extract_git_file, scan_git_diff};
 use crate::diff::three_way::compute_three_way_diff;
+use crate::encoding::{self, FileEncoding};
 use crate::file_browser::FileBrowser;
 use crate::line_endings::Text;
 use crate::models::diff_line::{
@@ -45,9 +46,23 @@ pub struct EditState {
 
 #[derive(Default)]
 struct SavedPanes {
-    left: Text,
-    right: Text,
-    base: Text,
+    left: SavedPane,
+    right: SavedPane,
+    base: SavedPane,
+}
+
+#[derive(Default)]
+struct SavedPane {
+    text: Text,
+    /// 空のファイルや新規ファイルでは決まっていない
+    encoding: Option<FileEncoding>,
+}
+
+/// ファイルに書く内容
+struct Output {
+    text: String,
+    bytes: Vec<u8>,
+    encoding: FileEncoding,
 }
 
 #[derive(Clone)]
@@ -171,15 +186,15 @@ impl TabState {
     }
 
     /// 読めなければ `load_error` に残して空を返す
-    fn load(&mut self, path: &Path) -> Text {
-        match read_text(path) {
-            Ok(text) => Text::parse(&text),
+    fn load(&mut self, path: &Path) -> SavedPane {
+        match read_file(path) {
+            Ok(pane) => pane,
             Err(reason) => {
                 let name = path.file_name().unwrap_or(path.as_os_str());
                 // 最初の 1 件だけ残す: ステータスバーは 1 行しかない
                 self.load_error
                     .get_or_insert(format!("Cannot read {}: {reason}", name.to_string_lossy()));
-                Text::default()
+                SavedPane::default()
             }
         }
     }
@@ -189,7 +204,7 @@ impl TabState {
         let panes = SavedPanes {
             left: self.load(&left),
             right: self.load(&right),
-            base: Text::default(),
+            base: SavedPane::default(),
         };
         self.set_panes(panes);
         self.left_path = Some(left);
@@ -352,44 +367,80 @@ impl TabState {
     // 描画のたびに比べない: 大きなファイルでは全行の比較が重い
     fn update_modified(&mut self) {
         self.modified = Modified {
-            left: self.left_buf != self.saved.left.lines,
-            right: self.right_buf != self.saved.right.lines,
-            base: self.base_buf != self.saved.base.lines,
+            left: self.left_buf != self.saved.left.text.lines,
+            right: self.right_buf != self.saved.right.text.lines,
+            base: self.base_buf != self.saved.base.text.lines,
         };
     }
 
     /// 読み込んだ内容に置き換える
     fn set_panes(&mut self, panes: SavedPanes) {
-        self.left_buf = panes.left.lines.clone();
-        self.right_buf = panes.right.lines.clone();
-        self.base_buf = panes.base.lines.clone();
+        self.left_buf = panes.left.text.lines.clone();
+        self.right_buf = panes.right.text.lines.clone();
+        self.base_buf = panes.base.text.lines.clone();
         self.saved = panes;
         self.update_modified();
     }
 
-    /// ファイルに書く内容。改行は読み込んだときのものに戻す
-    fn text_to_save(&self, panel: PanelSide) -> String {
-        let SavedPanes { left, right, base } = &self.saved;
-        let (saved, others) = match panel {
-            PanelSide::Left => (left, [right, base]),
-            PanelSide::Right => (right, [left, base]),
-            PanelSide::Base => (base, [left, right]),
-        };
-        saved.restore(self.buf(panel), &others)
+    fn saved_pane(&self, panel: PanelSide) -> &SavedPane {
+        match panel {
+            PanelSide::Left => &self.saved.left,
+            PanelSide::Right => &self.saved.right,
+            PanelSide::Base => &self.saved.base,
+        }
     }
 
-    /// `text` は `text_to_save` で書いた内容
-    fn mark_saved(&mut self, panel: PanelSide, text: &str) {
-        let text = Text::parse(text);
+    pub fn encoding_label(&self, panel: PanelSide) -> Option<String> {
+        self.saved_pane(panel).encoding?.label()
+    }
+
+    /// 改行と文字コードを、読み込んだときのものに戻す。空だったファイルは他のペインに合わせる
+    fn output(&self, panel: PanelSide) -> Result<Output, String> {
+        let saved = self.saved_pane(panel);
+        let others: Vec<&SavedPane> = [PanelSide::Left, PanelSide::Right, PanelSide::Base]
+            .into_iter()
+            .filter(|other| *other != panel)
+            .map(|other| self.saved_pane(other))
+            .collect();
+        let texts: Vec<&Text> = others.iter().map(|pane| &pane.text).collect();
+        let text = saved.text.restore(self.buf(panel), &texts);
+        let encoding = saved
+            .encoding
+            .or_else(|| others.iter().find_map(|pane| pane.encoding))
+            .unwrap_or(encoding::PLAIN_UTF_8);
+        let bytes = if text.is_empty() && saved.encoding.is_none() {
+            // 空のファイルに BOM だけを書かない
+            Vec::new()
+        } else {
+            encoding.encode(&text)?
+        };
+        Ok(Output {
+            text,
+            bytes,
+            encoding,
+        })
+    }
+
+    fn mark_saved(&mut self, panel: PanelSide, output: &Output) {
+        let text = Text::parse(&output.text);
         // 末尾改行の無いファイルの最後に空行を足すと、書いた内容では行ではなく末尾改行になる
         if self.buf(panel) != text.lines {
             *self.buf_mut(panel) = text.lines.clone();
             self.recompute_diff_keep_pos();
         }
+        let pane = SavedPane {
+            text,
+            // 空にして保存しても忘れない: Undo して保存し直すと別の文字コードになる
+            encoding: if output.bytes.is_empty() {
+                self.saved_pane(panel).encoding
+            } else {
+                Some(output.encoding)
+            },
+        };
         match panel {
-            PanelSide::Left => self.saved.left = text,
-            PanelSide::Right => self.saved.right = text,
-            PanelSide::Base => self.saved.base = text,
+            PanelSide::Left => self.saved.left = pane,
+            PanelSide::Right => self.saved.right = pane,
+            PanelSide::Base => self.saved.base = pane,
         }
         self.update_modified();
     }
@@ -1693,11 +1744,14 @@ impl App {
             Some(p) => p.clone(),
             None => return false,
         };
-        let text = self.active_tab().text_to_save(PanelSide::Base);
-        match fs::write(&path, &text) {
-            Ok(()) => {
+        let written = self
+            .active_tab()
+            .output(PanelSide::Base)
+            .and_then(|output| write_file(&path, output));
+        match written {
+            Ok(output) => {
                 self.output_saved = true;
-                self.active_tab_mut().mark_saved(PanelSide::Base, &text);
+                self.active_tab_mut().mark_saved(PanelSide::Base, &output);
                 let name = path
                     .file_name()
                     .map(|n| n.to_string_lossy().to_string())
@@ -1756,17 +1810,22 @@ impl App {
             _ => return,
         };
         let tab = self.active_tab_mut();
-        let text = tab.text_to_save(panel);
-        if let Err(e) = fs::write(&path, &text) {
-            self.set_status(&format!("Save failed: {e}"));
-            return;
-        }
+        let written = tab
+            .output(panel)
+            .and_then(|output| write_file(&path, output));
+        let output = match written {
+            Ok(output) => output,
+            Err(e) => {
+                self.set_status(&format!("Save failed: {e}"));
+                return;
+            }
+        };
         match panel {
             PanelSide::Left => tab.left_path = Some(path),
             PanelSide::Base => tab.base_path = Some(path),
             PanelSide::Right => tab.right_path = Some(path),
         }
-        tab.mark_saved(panel, &text);
+        tab.mark_saved(panel, &output);
         // 前の失敗の表示を残さない
         self.status_message = None;
         if !self.open_next_save_dialog() {
@@ -1800,17 +1859,25 @@ impl App {
 // ============================================================
 
 /// 存在しないパスは空として扱う: 新規ファイルや片側だけの比較で使う
-fn read_text(path: &Path) -> Result<String, String> {
+fn read_file(path: &Path) -> Result<SavedPane, String> {
     let bytes = match fs::read(path) {
         Ok(bytes) => bytes,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(String::new()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
         Err(e) => return Err(e.to_string()),
     };
-    // NUL は UTF-8 としては正しいので、変換の成否だけではバイナリを見分けられない
-    if bytes.contains(&0) {
-        return Err("binary file".to_string());
+    if bytes.is_empty() {
+        return Ok(SavedPane::default());
     }
-    String::from_utf8(bytes).map_err(|_| "not UTF-8 text".to_string())
+    let (text, encoding) = encoding::decode(&bytes, encoding::locale_region().as_deref())?;
+    Ok(SavedPane {
+        text: Text::parse(&text),
+        encoding: Some(encoding),
+    })
+}
+
+fn write_file(path: &Path, output: Output) -> Result<Output, String> {
+    fs::write(path, &output.bytes).map_err(|e| e.to_string())?;
+    Ok(output)
 }
 
 /// Reconstruct a string from a line buffer (test assertions only).

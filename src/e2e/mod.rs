@@ -1,6 +1,7 @@
 //! キー入力・マウス操作から、保存されるファイル・画面までを通すテスト
 
 mod copy_next;
+mod encodings;
 mod line_endings;
 mod open;
 mod output;
@@ -649,7 +650,12 @@ fn open_and_save_keeps_the_bytes() {
         tui.key(KeyCode::Char('i'));
         tui.type_str("z");
         assert_eq!(tui.save(), [AppMode::SaveLeft]);
-        assert_eq!(read(&left), format!("z{content}"));
+        // 入力は BOM の後ろに入る
+        let expected = match content.strip_prefix('\u{feff}') {
+            Some(body) => format!("\u{feff}z{body}"),
+            None => format!("z{content}"),
+        };
+        assert_eq!(read(&left), expected);
         assert_eq!(read(&right), content);
     }
 }
