@@ -48,6 +48,7 @@ cargo run -- --update                          # Self-update (refused for cargo 
 cargo run -- <left> <right>                    # 2-way diff (files or dirs)
 cargo run -- <left> <base> <right>             # 3-way merge
 cargo run                                      # Blank screen, click or 'i' to edit
+sh scripts/test-install.sh                     # Test scripts/install.sh (fake curl, no network)
 ```
 
 ## Key Design Patterns

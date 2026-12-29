@@ -24,25 +24,25 @@ A TUI diff and merge tool written in Rust. Inspired by WinMerge/WinXMerge, provi
 
 ## Installation
 
-### Prebuilt binaries
-
-Available from v0.8.0 on the [releases page](https://github.com/masak1yu/txmerge/releases/latest).
+### Quick install (Linux x86_64, macOS Apple silicon)
 
 ```bash
-mkdir -p ~/.local/bin
-
-# Linux (x86_64)
-curl -fsSL https://github.com/masak1yu/txmerge/releases/latest/download/txmerge-linux-x86_64.tar.gz | tar xz -C ~/.local/bin txmerge
-
-# macOS (Apple silicon)
-curl -fsSL https://github.com/masak1yu/txmerge/releases/latest/download/txmerge-macos-aarch64.tar.gz | tar xz -C ~/.local/bin txmerge
+curl -fsSL https://raw.githubusercontent.com/masak1yu/txmerge/main/scripts/install.sh | sh
 ```
 
-Make sure `~/.local/bin` is in your `PATH`.
+No root needed. The script downloads the latest release, checks its SHA-256, unpacks it to `~/.local/share/txmerge` and symlinks `~/.local/bin/txmerge`. Set `TXMERGE_INSTALL_DIR` / `TXMERGE_BIN_DIR` to put them elsewhere. Make sure `~/.local/bin` is in your `PATH`.
 
-On Windows (x86_64), download `txmerge-windows-x86_64.zip` and put `txmerge.exe` in a directory in your `PATH`.
+To uninstall:
 
-The binaries are not signed with a developer certificate. If you download the macOS archive with a browser, macOS may block it; use the `curl` command above instead.
+```bash
+rm -r ~/.local/share/txmerge ~/.local/bin/txmerge
+```
+
+### Windows and manual download
+
+Download an archive from the [releases page](https://github.com/masak1yu/txmerge/releases/latest) and put `txmerge` (`txmerge.exe` on Windows x86_64) in a directory in your `PATH`.
+
+The binaries are not signed with a developer certificate. If you download the macOS archive with a browser, macOS may block it; use the install script instead.
 
 ### From source
 
