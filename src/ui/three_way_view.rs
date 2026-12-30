@@ -97,6 +97,11 @@ pub fn draw(f: &mut Frame, app: &App, area: Rect) {
         BASE_PANEL_RECT_3W = Some(base_inner);
         RIGHT_PANEL_RECT_3W = Some(right_inner);
     }
+    let width = left_inner
+        .width
+        .min(base_inner.width)
+        .min(right_inner.width);
+    tab.view_size.set((width, left_inner.height));
 
     // When editing, always use raw text rendering
     let use_raw_text = app.mode == AppMode::Editing

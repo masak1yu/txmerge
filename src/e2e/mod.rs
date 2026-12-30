@@ -2,6 +2,7 @@
 
 mod copy_next;
 mod display;
+mod edit_view;
 mod encodings;
 mod ignore;
 mod line_endings;
@@ -186,6 +187,17 @@ impl Tui {
                 Some((x, y as u16))
             })
             .unwrap_or_else(|| panic!("画面に {text:?} が無い"));
+        self.press(column, row);
+    }
+
+    /// 画面の位置を左クリックする
+    fn click_at(&mut self, column: u16, row: u16) {
+        let _lock = ui::draw_lock();
+        self.draw(120, 30);
+        self.press(column, row);
+    }
+
+    fn press(&mut self, column: u16, row: u16) {
         events::handle_event(
             &mut self.app,
             Event::Mouse(MouseEvent {

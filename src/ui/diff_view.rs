@@ -81,6 +81,8 @@ pub fn draw(f: &mut Frame, app: &App, area: Rect) {
         LEFT_PANEL_RECT = Some(left_inner);
         RIGHT_PANEL_RECT = Some(right_inner);
     }
+    tab.view_size
+        .set((left_inner.width.min(right_inner.width), left_inner.height));
 
     // When editing, always use raw text rendering — guarantees input is always visible.
     // Diff coloring is only shown when not editing (same as WinMerge pattern).

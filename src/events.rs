@@ -222,10 +222,9 @@ fn handle_mouse_click(app: &mut App, x: u16, y: u16) {
     if matches!(app.mode, AppMode::Normal | AppMode::Editing) {
         if let Some((panel, display_line, column)) = hit_test_panel(app, x, y) {
             if app.mode == AppMode::Editing {
-                // Already editing -- exit current edit (recomputes diff if dirty),
-                // then re-enter at the new position
-                app.exit_edit_mode();
-                app.enter_edit_mode_at(panel, display_line, column);
+                // 編集中の画面はバッファの行をそのまま並べている
+                app.active_tab_mut()
+                    .move_edit_to(panel, display_line, column);
             } else {
                 app.enter_edit_mode_at(panel, display_line, column);
             }
@@ -509,6 +508,11 @@ fn set_refreshed(app: &mut App) {
 }
 
 fn handle_editing_mode(app: &mut App, key: KeyEvent) {
+    edit_key(app, key);
+    app.active_tab_mut().follow_cursor();
+}
+
+fn edit_key(app: &mut App, key: KeyEvent) {
     let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
     let alt = key.modifiers.contains(KeyModifiers::ALT);
 

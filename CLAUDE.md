@@ -44,7 +44,7 @@ src/
 
 ```bash
 cargo build                                    # Build
-cargo test                                     # Run tests (184 tests)
+cargo test                                     # Run tests (187 tests)
 cargo test -- --ignored                        # Also download the published release
 cargo run -- --update                          # Self-update (refused for cargo builds)
 cargo run -- <left> <right>                    # 2-way diff (files or dirs)
@@ -69,6 +69,7 @@ sh scripts/test-install.sh                     # Test scripts/install.sh (fake c
 - **Line endings**: Buffers hold lines without EOL. An empty file is 0 lines, a newline-only file is one empty line. `Text::restore` puts EOLs back when saving.
 - **--output**: Only the startup 3-way tab (`is_output`) writes to it. Opening files from that tab always uses a new tab.
 - **Text on screen**: File text goes through `ui/display.rs` (tabs to 4 columns, control characters to symbols). Never print it raw; escape sequences would run.
+- **Edit view layout**: While editing, rows are buffer lines (no ghost lines), so row numbers differ from the diff view. `enter`/`exit_edit_mode` keep the edited line at the same height; `follow_cursor` runs after every key.
 - **Update is manual**: No automatic check or restart. Tests never connect to GitHub (inject `Updater`).
 - **Dir compare**: TabState.is_dir_compare flag. DirCompareResult holds entry list + selected index. Scroll computed per-frame in dir_view::draw. Enter key opens selected entry in new tab as 2-way diff.
 
