@@ -53,6 +53,18 @@ cargo run                                      # Blank screen, click or 'i' to e
 sh scripts/test-install.sh                     # Test scripts/install.sh (fake curl, no network)
 ```
 
+## Site (https://tui.winxmerge.app)
+
+```bash
+python3 site/build.py                          # site/src -> site/dist
+cd site && cf deploy dist --dry-run            # Check without publishing
+cargo build --release && python3 site/tools/shots.py  # Recreate the screenshots (needs tmux)
+```
+
+- 文章は `site/src/strings.json` に英日の組で書く。片方が無いとビルドが失敗する。
+- 画面の SVG は実際の txmerge から作る。手で直さない。
+- main に入ると `deploy-site.yml` が Cloudflare Workers に公開する。
+
 ## Key Design Patterns
 
 - **TabState**: Per-tab document state (text, diff, undo/redo, edit). App holds Vec<TabState>.

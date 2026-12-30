@@ -1,0 +1,127 @@
+{
+  "lang": ["en", "ja"],
+  "path": ["/", "/ja/"],
+  "other_lang": ["ja", "en"],
+  "other_path": ["/ja/", "/"],
+  "other_name": ["日本語", "English"],
+  "title": ["txmerge: compare and merge files in the terminal", "txmerge: ターミナルで使うファイル比較・マージツール"],
+  "description": [
+    "A diff and merge tool for the terminal. Two-way and three-way views, folder comparison, git integration, and mouse support. Free and open source.",
+    "ターミナルで動く差分・マージツール。2-way と 3-way の表示、フォルダ比較、git との連携、マウス操作に対応。無料のオープンソースです。"
+  ],
+  "skip": ["Skip to content", "本文へ移動"],
+  "nav_label": ["Main", "メイン"],
+  "nav_merge": ["Merge", "マージ"],
+  "nav_folders": ["Folders", "フォルダ比較"],
+  "nav_keys": ["Keys", "キー操作"],
+  "nav_install": ["Install", "インストール"],
+  "h1": [
+    "Compare and merge files <mark>without leaving the terminal</mark>",
+    "ファイルの比較も<wbr>マージも、<mark>ターミナルだけで</mark>"
+  ],
+  "lead": [
+    "txmerge puts two or three versions side by side and marks what changed. Copy, edit and save right there, with the mouse or the WinMerge keys you already know.",
+    "2 つ、または 3 つのファイルを横に並べ、違うところに色を付けて表示します。コピーも編集も保存もその場で。マウスでも、WinMerge でおなじみのキーでも操作できます。"
+  ],
+  "install_for": ["Linux and macOS", "Linux / macOS"],
+  "copy": ["Copy", "コピー"],
+  "copied": ["Copied", "コピーしました"],
+  "hero_windows": ["Windows and other options", "Windows などの入れ方"],
+  "hero_source": ["Source on GitHub", "GitHub でソースを見る"],
+  "alt_two": [
+    "txmerge comparing two versions of a Rust file. Changed lines are yellow, an added line is green and a removed line is red.",
+    "Rust のファイルの 2 つの版を txmerge で比べた画面。変更行は黄色、追加行は緑、削除行は赤で表示されている。"
+  ],
+  "point1_h": ["Jump", "移動"],
+  "point1": [
+    "<kbd>F8</kbd> goes to the next difference, <kbd>F7</kbd> to the previous one.",
+    "<kbd>F8</kbd> で次の差分へ、<kbd>F7</kbd> で前の差分へ移ります。"
+  ],
+  "point2_h": ["Copy", "コピー"],
+  "point2": [
+    "<kbd>Alt</kbd>+<kbd>→</kbd> or <kbd>Alt</kbd>+<kbd>←</kbd> takes a difference to the other side.",
+    "<kbd>Alt</kbd>+<kbd>→</kbd> か <kbd>Alt</kbd>+<kbd>←</kbd> で、差分を反対側へ写します。"
+  ],
+  "point3_h": ["Edit", "編集"],
+  "point3": [
+    "Click a line and type. <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes edits and copies alike.",
+    "行をクリックして、そのまま入力。<kbd>Ctrl</kbd>+<kbd>Z</kbd> で編集もコピーも元に戻せます。"
+  ],
+  "merge_h": ["Settle merge conflicts in one view", "マージの競合を、1 つの画面で解決"],
+  "merge_p": [
+    "Your version, the common base and theirs stand next to each other, with conflicts in red. Take either side or edit the middle, then save. Git gets the result; if you quit without saving, the conflict stays open.",
+    "自分の版、共通の元、相手の版が並び、競合は赤く表示されます。どちらかを採用するか、中央を直接編集して保存すれば、結果が git に渡ります。保存せずに終えれば、競合は未解決のまま残ります。"
+  ],
+  "alt_three": [
+    "Three-way merge of a config file. A conflicting port number is highlighted in red on both sides of the base.",
+    "設定ファイルの 3-way マージの画面。競合しているポート番号が、元の版をはさんで左右とも赤く表示されている。"
+  ],
+  "merge_code": ["Add to ~/.gitconfig, then run git mergetool", "~/.gitconfig に追加して、git mergetool を実行"],
+  "folders_h": ["Compare folders, branches and commits", "フォルダも、ブランチも、コミットも"],
+  "folders_p": [
+    "Get a list of what was changed, added or removed, and press <kbd>Enter</kbd> to open a file in a new tab. The same list works for two folders or two git refs.",
+    "変更、追加、削除されたファイルを一覧にし、<kbd>Enter</kbd> を押すと新しいタブで開きます。2 つのフォルダでも、git の 2 つのブランチやコミットでも、同じように使えます。"
+  ],
+  "alt_folders": [
+    "Folder comparison listing changed files, one file only on the left and one only on the right.",
+    "フォルダ比較の一覧。変更されたファイルと、左だけ、右だけにあるファイルが並んでいる。"
+  ],
+  "folders_code": ["Two folders, or two git refs", "2 つのフォルダ、または git の 2 つの版"],
+  "safe_h": ["Your files keep their shape", "ファイルの形を、勝手に変えない"],
+  "safe_p": [
+    "Fixing one line should change one line. txmerge writes files back the way it found them.",
+    "1 行直したら、変わるのは 1 行だけ。txmerge は、読み込んだときの形のままファイルを書き戻します。"
+  ],
+  "safe1_h": ["Encodings stay", "文字コードはそのまま"],
+  "safe1": [
+    "UTF-8, UTF-16, Shift_JIS, EUC-JP and others are detected and kept. If a character cannot be saved, txmerge tells you instead of replacing it.",
+    "UTF-8、UTF-16、Shift_JIS、EUC-JP などを判定して保ちます。保存できない文字があれば、別の文字に置き換えずに知らせます。"
+  ],
+  "safe2_h": ["Line endings stay", "改行もそのまま"],
+  "safe2": [
+    "LF, CRLF or a mix of both, with or without a final newline: untouched lines are not rewritten.",
+    "LF、CRLF、その混在、末尾の改行の有無まで保ちます。触っていない行の改行は変わりません。"
+  ],
+  "safe3_h": ["Unreadable files are locked", "読めないファイルは保護"],
+  "safe3": [
+    "Binary files and broken text open as read-only, so they cannot be overwritten by accident.",
+    "バイナリや壊れたテキストは読み取り専用で開くので、誤って上書きすることはありません。"
+  ],
+  "safe4_h": ["Unsaved work is guarded", "保存忘れを防止"],
+  "safe4": [
+    "Closing a tab or quitting with unsaved changes asks first.",
+    "未保存の変更があるままタブを閉じたり終了したりすると、先に確認します。"
+  ],
+  "keys_h": ["Keys worth knowing", "覚えておきたいキー"],
+  "keys_p": ["Prefer the mouse? The toolbar at the top has the same actions.", "マウス派なら、画面上部のツールバーから同じ操作ができます。"],
+  "key_nav": ["Next / previous difference", "次の差分 / 前の差分"],
+  "key_copy": ["Copy the difference right / left", "差分を右 / 左へコピー"],
+  "key_copynext": ["Copy, then go to the next one", "コピーして次の差分へ"],
+  "key_edit": ["Start / stop editing", "編集を始める / 終える"],
+  "key_undo": ["Undo / redo", "元に戻す / やり直す"],
+  "key_save": ["Save", "保存"],
+  "key_ignore": ["Ignore whitespace / case", "空白 / 大文字小文字を無視"],
+  "key_quit": ["Quit", "終了"],
+  "install_h": ["Install", "インストール"],
+  "install_unix": ["Linux (x86_64) and macOS (Apple silicon)", "Linux（x86_64）と macOS（Apple シリコン）"],
+  "install_unix_p": [
+    "No root needed. The script checks the download and installs to <code>~/.local</code>.",
+    "root 権限は要りません。ダウンロードしたファイルを照合し、<code>~/.local</code> に入れます。"
+  ],
+  "install_win": ["Windows (x86_64)", "Windows（x86_64）"],
+  "install_win_p": [
+    "Download the zip and put <code>txmerge.exe</code> in a folder on your <code>PATH</code>.",
+    "zip をダウンロードし、<code>txmerge.exe</code> を <code>PATH</code> の通ったフォルダに置きます。"
+  ],
+  "install_win_a": ["Download for Windows", "Windows 版をダウンロード"],
+  "install_src": ["From source", "ソースから"],
+  "install_src_p": ["Needs the Rust toolchain.", "Rust の開発環境が必要です。"],
+  "update_p": [
+    "On Linux and macOS, <code>txmerge --update</code> installs the latest release. It never checks for updates on its own.",
+    "Linux と macOS では、<code>txmerge --update</code> で最新版に更新できます。自動で更新を確認することはありません。"
+  ],
+  "foot": ["Free and open source under the MIT license.", "MIT ライセンスのオープンソースです。"],
+  "foot_gui": ["Prefer a window? Try WinXMerge", "画面で使うなら WinXMerge"],
+  "foot_releases": ["Releases", "リリース一覧"],
+  "foot_issues": ["Report a problem", "不具合を報告"]
+}
