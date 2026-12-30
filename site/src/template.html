@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0d1014">
+<link rel="canonical" href="https://tui.winxmerge.app{{path}}">
+<link rel="alternate" hreflang="en" href="https://tui.winxmerge.app/">
+<link rel="alternate" hreflang="ja" href="https://tui.winxmerge.app/ja/">
+<link rel="alternate" hreflang="x-default" href="https://tui.winxmerge.app/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:url" content="https://tui.winxmerge.app{{path}}">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<script src="/main.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">{{skip}}</a>
+<header class="top">
+  <a class="brand" href="{{path}}"><img src="/favicon.svg" alt="" width="26" height="26">txmerge</a>
+  <nav aria-label="{{nav_label}}">
+    <a class="wide" href="#merge">{{nav_merge}}</a>
+    <a class="wide" href="#folders">{{nav_folders}}</a>
+    <a class="wide" href="#keys">{{nav_keys}}</a>
+    <a class="wide" href="#install">{{nav_install}}</a>
+    <a href="https://github.com/masak1yu/txmerge">GitHub</a>
+    <a class="lang" href="{{other_path}}" lang="{{other_lang}}" hreflang="{{other_lang}}">{{other_name}}</a>
+  </nav>
+</header>
+
+<main id="main">
+<section class="hero">
+  <h1>{{h1}}</h1>
+  <div class="intro">
+    <p class="lead">{{lead}}</p>
+    <div class="get">
+      <p class="label">{{install_for}}</p>
+      <div class="command">
+        <code>curl -fsSL https://raw.githubusercontent.com/masak1yu/txmerge/main/scripts/install.sh | sh</code>
+        <button type="button" hidden data-copied="{{copied}}">{{copy}}</button>
+      </div>
+      <p class="links"><a href="#install">{{hero_windows}}</a><a href="https://github.com/masak1yu/txmerge">{{hero_source}}</a></p>
+    </div>
+  </div>
+  <img class="shot" src="/shots/two-way.svg" alt="{{alt_two}}" {{size:two-way}}>
+  <dl class="points">
+    <div><dt>{{point1_h}}</dt><dd>{{point1}}</dd></div>
+    <div><dt>{{point2_h}}</dt><dd>{{point2}}</dd></div>
+    <div><dt>{{point3_h}}</dt><dd>{{point3}}</dd></div>
+  </dl>
+</section>
+
+<section id="merge" class="feature">
+  <h2>{{merge_h}}</h2>
+  <p>{{merge_p}}</p>
+  <img class="shot" src="/shots/three-way.svg" alt="{{alt_three}}" {{size:three-way}} loading="lazy">
+  <figure class="code">
+    <figcaption>{{merge_code}}</figcaption>
+    <pre><code>[merge]
+    tool = txmerge
+[mergetool "txmerge"]
+    cmd = txmerge "$LOCAL" "$BASE" "$REMOTE" --output "$MERGED"
+    trustExitCode = true</code></pre>
+  </figure>
+</section>
+
+<section id="folders" class="feature">
+  <h2>{{folders_h}}</h2>
+  <p>{{folders_p}}</p>
+  <img class="shot" src="/shots/folders.svg" alt="{{alt_folders}}" {{size:folders}} loading="lazy">
+  <figure class="code">
+    <figcaption>{{folders_code}}</figcaption>
+    <pre><code>txmerge v1 v2
+txmerge --git HEAD~1 HEAD</code></pre>
+  </figure>
+</section>
+
+<section class="safe">
+  <div>
+    <h2>{{safe_h}}</h2>
+    <p>{{safe_p}}</p>
+  </div>
+  <dl>
+    <div><dt>{{safe1_h}}</dt><dd>{{safe1}}</dd></div>
+    <div><dt>{{safe2_h}}</dt><dd>{{safe2}}</dd></div>
+    <div><dt>{{safe3_h}}</dt><dd>{{safe3}}</dd></div>
+    <div><dt>{{safe4_h}}</dt><dd>{{safe4}}</dd></div>
+  </dl>
+</section>
+
+<section id="keys" class="keys">
+  <div>
+    <h2>{{keys_h}}</h2>
+    <p>{{keys_p}}</p>
+  </div>
+  <table>
+    <tbody>
+      <tr><th scope="row">{{key_nav}}</th><td><kbd>F8</kbd> / <kbd>F7</kbd></td></tr>
+      <tr><th scope="row">{{key_copy}}</th><td><kbd>Alt</kbd>+<kbd>→</kbd> / <kbd>←</kbd></td></tr>
+      <tr><th scope="row">{{key_copynext}}</th><td><kbd>Ctrl</kbd>+<kbd>→</kbd> / <kbd>←</kbd></td></tr>
+      <tr><th scope="row">{{key_edit}}</th><td><kbd>i</kbd> / <kbd>Esc</kbd></td></tr>
+      <tr><th scope="row">{{key_undo}}</th><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Y</kbd></td></tr>
+      <tr><th scope="row">{{key_ignore}}</th><td><kbd>F9</kbd> / <kbd>Tab</kbd></td></tr>
+      <tr><th scope="row">{{key_save}}</th><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td></tr>
+      <tr><th scope="row">{{key_quit}}</th><td><kbd>Ctrl</kbd>+<kbd>Q</kbd></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="install" class="install">
+  <h2>{{install_h}}</h2>
+  <div class="ways">
+    <div class="way main-way">
+      <h3>{{install_unix}}</h3>
+      <div class="command">
+        <code>curl -fsSL https://raw.githubusercontent.com/masak1yu/txmerge/main/scripts/install.sh | sh</code>
+        <button type="button" hidden data-copied="{{copied}}">{{copy}}</button>
+      </div>
+      <p>{{install_unix_p}}</p>
+      <p>{{update_p}}</p>
+    </div>
+    <div class="way">
+      <h3>{{install_win}}</h3>
+      <p>{{install_win_p}}</p>
+      <p><a href="https://github.com/masak1yu/txmerge/releases/latest/download/txmerge-windows-x86_64.zip">{{install_win_a}}</a></p>
+    </div>
+    <div class="way">
+      <h3>{{install_src}}</h3>
+      <p>{{install_src_p}}</p>
+      <pre><code>git clone https://github.com/masak1yu/txmerge
+cargo install --path txmerge</code></pre>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <p>{{foot}}</p>
+  <p class="links">
+    <a href="https://github.com/masak1yu/txmerge/releases">{{foot_releases}}</a>
+    <a href="https://github.com/masak1yu/txmerge/issues">{{foot_issues}}</a>
+    <a href="https://winxmerge.app">{{foot_gui}}</a>
+  </p>
+</footer>
+</body>
+</html>

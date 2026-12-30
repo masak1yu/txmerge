@@ -1,0 +1,104 @@
+/* 色は txmerge の差分表示から取っている */
+:root {
+  --ground: #0d1014;
+  --panel: #12161c;
+  --line: #262d37;
+  --text: #e4e7eb;
+  --soft: #a5aebb;
+  --changed: #f0bd5b;
+  --changed-back: #4a3a12;
+  --left: #8fb0ff;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", Meiryo, sans-serif;
+  --page: 72rem;
+}
+* { box-sizing: border-box; }
+html { color-scheme: dark; scroll-padding-top: 1.5rem; -webkit-text-size-adjust: 100%; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+body { margin: 0; background: var(--ground); color: var(--text); font: 1.0625rem/1.65 var(--sans); }
+:lang(ja) body, body:lang(ja) { line-height: 1.8; }
+a { color: var(--left); text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
+a:hover { color: var(--text); }
+:focus-visible { outline: 2px solid var(--changed); outline-offset: 3px; border-radius: 3px; }
+h1, h2, h3 { line-height: 1.2; text-wrap: balance; margin: 0; }
+:is(h1, h2, h3):lang(ja) { line-height: 1.4; word-break: auto-phrase; }
+h2 { font-size: clamp(1.6rem, 1.1rem + 2vw, 2.4rem); font-weight: 650; letter-spacing: -0.015em; }
+h2:lang(ja) { letter-spacing: 0; }
+p { margin: 0; }
+p, dd { text-wrap: pretty; }
+:is(p, dd):lang(ja) { word-break: auto-phrase; }
+code, kbd, pre { font-family: var(--mono); font-size: 0.9em; }
+kbd { padding: 0.1em 0.45em; border: 1px solid #3a4452; border-bottom-width: 2px; border-radius: 5px; background: #1a2029; white-space: nowrap; }
+.skip { position: absolute; left: -100vw; }
+.skip:focus { left: 1rem; top: 1rem; z-index: 1; background: var(--panel); padding: 0.5rem 1rem; }
+
+.top, main, footer { width: min(100% - 2.5rem, var(--page)); margin-inline: auto; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 1.25rem; }
+.brand { display: flex; align-items: center; gap: 0.6rem; color: var(--text); font: 600 1.15rem var(--mono); text-decoration: none; }
+.top nav { display: flex; align-items: center; gap: 1.6rem; font-size: 0.95rem; }
+.top nav a { color: var(--soft); text-decoration: none; white-space: nowrap; }
+.top nav a:hover { color: var(--text); text-decoration: underline; }
+.top nav .lang { border: 1px solid var(--line); border-radius: 6px; padding: 0.25rem 0.75rem; }
+
+.hero { padding-block: clamp(2.5rem, 7vw, 5.5rem) 0; }
+h1 { font-size: clamp(2.2rem, 1.1rem + 4.6vw, 4.5rem); font-weight: 700; letter-spacing: -0.03em; line-height: 1.22; max-width: 17em; isolation: isolate; }
+h1:lang(ja) { font-size: clamp(2rem, 1.1rem + 3.7vw, 3.75rem); letter-spacing: -0.01em; }
+/* 背景が上の行の文字に重ならないように、文字の後ろへ回す */
+mark { position: relative; z-index: -1; background: var(--changed-back); color: var(--changed); padding: 0.02em 0.16em; border-radius: 0.1em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.intro { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2rem 4rem; margin-block: 2.25rem 3rem; align-items: start; }
+.lead { font-size: 1.2rem; color: #c9cfd8; max-width: 34em; }
+.label { color: var(--soft); font-size: 0.9rem; margin-bottom: 0.4rem; }
+.links { display: flex; flex-wrap: wrap; gap: 0.4rem 1.6rem; margin-top: 0.8rem; font-size: 0.97rem; }
+
+.command { display: flex; align-items: stretch; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.command code { flex: 1; min-width: 0; padding: 0.85rem 1rem; overflow-x: auto; white-space: nowrap; }
+.command button { flex: none; min-width: 5.5rem; border: 0; border-left: 1px solid var(--line); background: #1a2029; color: var(--text); font: 0.92rem var(--sans); padding-inline: 1rem; cursor: pointer; }
+.command button:hover { background: #242c37; }
+.command button:focus-visible { outline-offset: -3px; }
+
+.shot { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.points { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem 2.5rem; margin: 2rem 0 0; }
+dt { font-weight: 650; }
+dd { margin: 0.25rem 0 0; color: var(--soft); }
+dd kbd { color: var(--text); }
+
+section + section { margin-top: clamp(5rem, 11vw, 9rem); }
+.feature > p { color: var(--soft); max-width: 44em; margin-block: 1rem 2rem; }
+.feature kbd { color: var(--text); }
+.code { margin: 1.5rem 0 0; }
+figcaption { color: var(--soft); font-size: 0.93rem; margin-bottom: 0.5rem; }
+pre { margin: 0; padding: 1rem 1.15rem; overflow-x: auto; line-height: 1.6; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+pre code { font-size: 0.92rem; }
+
+.safe, .keys { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 2rem 4.5rem; align-items: start; }
+.safe > div > p, .keys > div > p { color: var(--soft); margin-top: 1rem; }
+.safe dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem 2.5rem; margin: 0.4rem 0 0; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 0.7rem 0; border-bottom: 1px solid var(--line); text-align: left; font-weight: 400; vertical-align: baseline; }
+tr:first-child > * { border-top: 1px solid var(--line); }
+td { text-align: right; white-space: nowrap; color: var(--soft); }
+td kbd { color: var(--text); }
+
+.ways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.75rem 4rem; margin-top: 2rem; }
+.main-way { grid-column: 1 / -1; }
+.way h3 { font-size: 1.15rem; margin-bottom: 0.7rem; }
+.way p { color: var(--soft); margin-top: 0.7rem; }
+.way h3 + p { margin-top: 0; }
+.way pre { margin-top: 0.9rem; }
+p code { color: var(--text); }
+
+footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.75rem 2rem; margin-top: clamp(5rem, 11vw, 9rem); padding-block: 1.75rem 2.5rem; border-top: 1px solid var(--line); color: var(--soft); font-size: 0.95rem; }
+footer .links { margin: 0; }
+
+.missing { min-height: 60vh; display: grid; align-content: center; gap: 1rem; }
+
+@media (max-width: 56rem) {
+  .top nav .wide { display: none; }
+  .intro, .safe, .keys { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 40rem) {
+  .points, .safe dl, .ways { grid-template-columns: minmax(0, 1fr); }
+  .top nav { gap: 1.1rem; }
+  /* 画面全体を縮めると読めないので、左側から実寸に近い大きさで見せる */
+  .shot { width: 100%; height: 17rem; object-fit: cover; object-position: left top; }
+}

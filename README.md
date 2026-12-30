@@ -2,6 +2,8 @@
 
 <img width="1477" height="752" alt="Image" src="https://github.com/user-attachments/assets/06e699e5-bac2-4763-b730-9a11eb0d46dc" />
 
+**https://tui.winxmerge.app** | [日本語](https://tui.winxmerge.app/ja/)
+
 A TUI diff and merge tool written in Rust. Inspired by WinMerge/WinXMerge, providing side-by-side file comparison and 3-way merge in the terminal.
 
 ## Features
