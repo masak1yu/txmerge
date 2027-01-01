@@ -26,6 +26,7 @@ src/
 ├── diff/
 │   ├── mod.rs
 │   ├── engine.rs        # 2-way diff (similar crate, Myers/Patience)
+│   ├── words.rs         # Word-level diff inside a line (Japanese is split by script)
 │   ├── three_way.rs     # 3-way merge (base↔left, base↔right hunk merge)
 │   └── dir_compare.rs  # Directory scanning + classification (Changed/LeftOnly/RightOnly/Equal)
 ├── encoding.rs          # Encoding detection, lossless decode/encode
@@ -44,7 +45,7 @@ src/
 
 ```bash
 cargo build                                    # Build
-cargo test                                     # Run tests (187 tests)
+cargo test                                     # Run tests (192 tests)
 cargo test -- --ignored                        # Also download the published release
 cargo run -- --update                          # Self-update (refused for cargo builds)
 cargo run -- <left> <right>                    # 2-way diff (files or dirs)

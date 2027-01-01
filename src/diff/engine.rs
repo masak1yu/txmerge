@@ -1,12 +1,15 @@
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use similar::{Algorithm, ChangeTag, TextDiff};
 
-use crate::models::diff_line::{DiffLine, DiffResult, LineStatus, WordDiffSegment};
+use super::words::compute_word_diff;
+use crate::models::diff_line::{DiffLine, DiffResult, LineStatus};
 
 const LARGE_FILE_THRESHOLD: usize = 10_000;
 const DIFF_TIMEOUT: Duration = Duration::from_secs(5);
 const WORD_DIFF_LINE_LIMIT: usize = 20_000;
+/// 全部の行を合わせた上限。編集のたびに計算するので短くする
+const WORD_DIFF_TIMEOUT: Duration = Duration::from_millis(500);
 
 #[derive(Debug, Clone, Default)]
 pub struct DiffOptions {
@@ -44,6 +47,7 @@ pub fn compute_diff(
     let mut right_line_no: u32 = 0;
 
     let changes: Vec<_> = diff.iter_all_changes().collect();
+    let word_deadline = Instant::now() + WORD_DIFF_TIMEOUT;
     let mut i = 0;
 
     while i < changes.len() {
@@ -89,11 +93,12 @@ pub fn compute_diff(
                         .get(ins_indices[j] as usize)
                         .map(|s| s.as_str())
                         .unwrap_or("");
-                    let (left_segs, right_segs) = if word_diff_enabled {
-                        compute_word_diff(left_text, right_text)
-                    } else {
-                        (Vec::new(), Vec::new())
-                    };
+                    let (left_segs, right_segs) =
+                        if word_diff_enabled && Instant::now() < word_deadline {
+                            compute_word_diff(left_text, right_text, options, word_deadline)
+                        } else {
+                            (Vec::new(), Vec::new())
+                        };
                     lines.push(DiffLine {
                         left_line_no: Some(del_indices[j] + 1),
                         right_line_no: Some(ins_indices[j] + 1),
@@ -144,46 +149,6 @@ pub fn compute_diff(
         diff_count,
         diff_positions,
     }
-}
-
-fn compute_word_diff(left: &str, right: &str) -> (Vec<WordDiffSegment>, Vec<WordDiffSegment>) {
-    let diff = TextDiff::configure()
-        .algorithm(Algorithm::Myers)
-        .diff_chars(left, right);
-
-    let mut left_segs: Vec<WordDiffSegment> = Vec::new();
-    let mut right_segs: Vec<WordDiffSegment> = Vec::new();
-
-    for change in diff.iter_all_changes() {
-        let text = change.value().to_string();
-        match change.tag() {
-            ChangeTag::Equal => {
-                push_segment(&mut left_segs, &text, false);
-                push_segment(&mut right_segs, &text, false);
-            }
-            ChangeTag::Delete => {
-                push_segment(&mut left_segs, &text, true);
-            }
-            ChangeTag::Insert => {
-                push_segment(&mut right_segs, &text, true);
-            }
-        }
-    }
-
-    (left_segs, right_segs)
-}
-
-fn push_segment(segs: &mut Vec<WordDiffSegment>, text: &str, changed: bool) {
-    if let Some(last) = segs.last_mut()
-        && last.changed == changed
-    {
-        last.text.push_str(text);
-        return;
-    }
-    segs.push(WordDiffSegment {
-        text: text.to_string(),
-        changed,
-    });
 }
 
 pub(super) fn normalize_lines(lines: &[String], options: &DiffOptions) -> Vec<String> {
